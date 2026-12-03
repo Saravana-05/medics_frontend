@@ -1291,7 +1291,7 @@
 }
 
 .op-appointments-screen:has(.tab4-fix-date-app) .opa-content {
-  padding-inline: 16px;
+  padding-inline: clamp(16px, 1.7vw, 32px) 16px;
 }
 
 .op-appointments-screen .tab4-fix-date-app .slot-options-grid select:disabled {
@@ -1622,7 +1622,8 @@
   font-size: 11px;
 }
 
-.opa-dated-column[data-status="Archived"] .opa-dated-column-head input {
+.opa-dated-column[data-status="Archived"] .opa-dated-column-head input,
+.opa-date-preview-row[data-status="Archived"] input[type="checkbox"] {
   appearance: none;
   width: 13px;
   height: 13px;
@@ -1635,7 +1636,8 @@
   color: #a37b00;
 }
 
-.opa-dated-column[data-status="Archived"] .opa-dated-column-head input:checked::after {
+.opa-dated-column[data-status="Archived"] .opa-dated-column-head input:checked::after,
+.opa-date-preview-row[data-status="Archived"] input[type="checkbox"]:checked::after {
   content: "";
   width: 6px;
   height: 3px;
@@ -1941,6 +1943,20 @@
 
 .op-appointments-screen .opa-slot-structure .time-slot-row strong {
   white-space: nowrap;
+}
+
+@container opa-layout (width >= 1500px) and (width < 1780px) {
+  .op-appointments-screen .slot-options-app.tab4-fix-date-app:has(.opa-dated-columns) {
+    grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
+  }
+
+  .op-appointments-screen .slot-options-app.tab4-fix-date-app > .slot-operations-panel-react:last-of-type {
+    grid-column: auto;
+  }
+
+  .op-appointments-screen .tab4-fix-date-app .opa-date-range {
+    grid-template-columns: 24px minmax(105px, 126px) minmax(0, 1fr) auto;
+  }
 }
 
 @container opa-layout (width >= 1300px) and (width < 1780px) {

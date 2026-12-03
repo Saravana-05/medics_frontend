@@ -872,6 +872,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
 const NEW_SLOT_FORM = { doctor: "", days: DAYS.slice(0, 6), start: "09:00", end: "21:00", duration: 6 };
 const DEFAULT_SLOT_FORM = { ...NEW_SLOT_FORM, doctor: DOCTORS[0] };
 const EMPTY_SLOT_SESSION = { session: 1, from: "", to: "" };
+const EXTENDED_STRUCTURE_ID = "seed-dr-anand-extended";
 
 const structureWeekdays = days => DAYS.slice(0, 6).every((day, index) => days[index] === day) && days.length === 6
   ? "Mon-Sat"
@@ -892,7 +893,7 @@ function createBuiltInStructures() {
     { id: "seed-dr-sharmila", doctor: "Dr.Sharmila", days: ["Tue", "Thu", "Sat"] },
     { id: "seed-dr-chandrasekar-weekdays", doctor: "Dr. Chandrasekar", days: DAYS.slice(0, 5) },
   ].map(item => ({ ...item, ...timing, sessions, slots })).concat({
-    id: "seed-dr-anand-extended",
+    id: EXTENDED_STRUCTURE_ID,
     doctor: "Dr. Anand",
     days: DAYS.slice(0, 6),
     ...extendedTiming,
@@ -1139,7 +1140,7 @@ function SlotStructureTab({ structures, setStructures }) {
   );
 }
 
-const ARCHIVED_SAMPLE_DATES = new Set(["2026-09-03", "2026-09-04", "2026-09-05"]);
+const ARCHIVED_SAMPLE_DATES = ["2026-09-03", "2026-09-04", "2026-09-05"];
 
 function DatedAppointmentGrid({ slots, archived, showSampleTimes }) {
   return (
@@ -1172,19 +1173,27 @@ function DatedAppointmentGrid({ slots, archived, showSampleTimes }) {
 
 function FixDateToDoctorTab({ structures }) {
   const today = createInitialBooking().date;
+  const preferredStructure = (doctorName = "<ALL>") => {
+    const matching = structures.filter(item => doctorName === "<ALL>" || item.doctor === doctorName);
+    return matching.find(item => item.id === EXTENDED_STRUCTURE_ID) || matching[0];
+  };
+  const defaultStructure = preferredStructure();
+  const usesArchivedExample = id => id === EXTENDED_STRUCTURE_ID && ARCHIVED_SAMPLE_DATES.at(-1) < today;
+  const defaultArchived = usesArchivedExample(defaultStructure?.id);
   const [selecting, setSelecting] = useState(false);
   const [doctor, setDoctor] = useState("<ALL>");
-  const [structureId, setStructureId] = useState("");
+  const [structureId, setStructureId] = useState(defaultStructure?.id || "");
   const [autoCreate, setAutoCreate] = useState(true);
-  const [days, setDays] = useState("2");
-  const [startDate, setStartDate] = useState(today);
+  const [days, setDays] = useState(defaultArchived ? String(ARCHIVED_SAMPLE_DATES.length) : "2");
+  const [startDate, setStartDate] = useState(defaultArchived ? ARCHIVED_SAMPLE_DATES[0] : today);
+  const dateRangeEdited = useRef(false);
   const [preview, setPreview] = useState([]);
   const [includedDates, setIncludedDates] = useState([]);
   const [selectedDate, setSelectedDate] = useState("");
   const [datedSlots, setDatedSlots] = useState({});
   const [showTemplate, setShowTemplate] = useState(false);
   const choices = structures.filter(item => doctor === "<ALL>" || item.doctor === doctor);
-  const structure = choices.find(item => item.id === structureId) || choices[0];
+  const structure = choices.find(item => item.id === structureId) || preferredStructure(doctor);
   const dayCount = Math.min(366, Math.max(0, Math.trunc(Number(days)) || 0));
   const dateAtOffset = offset => new Date(Date.parse(startDate) + offset * 86_400_000).toISOString().slice(0, 10);
   const endDate = startDate && dayCount ? dateAtOffset(dayCount - 1) : "";
@@ -1203,11 +1212,20 @@ function FixDateToDoctorTab({ structures }) {
     setSelectedDate("");
     setShowTemplate(false);
   };
+  const chooseStructure = id => {
+    setStructureId(id);
+    if (!dateRangeEdited.current) {
+      const useArchivedExample = usesArchivedExample(id);
+      setStartDate(useArchivedExample ? ARCHIVED_SAMPLE_DATES[0] : today);
+      setDays(useArchivedExample ? String(ARCHIVED_SAMPLE_DATES.length) : "2");
+    }
+    resetPreview();
+  };
   const generatePreview = () => {
     if (!structure || !startDate || !dayCount) return;
     const next = Array.from({ length: dayCount }, (_, offset) => {
       const date = dateAtOffset(offset);
-      const archivedSample = structure.doctor === "Dr. Anand" && date < today && ARCHIVED_SAMPLE_DATES.has(date);
+      const archivedSample = structure.doctor === "Dr. Anand" && date < today && ARCHIVED_SAMPLE_DATES.includes(date);
       return { date, doctor: structure.doctor, archivedSample, slots: structure.slots };
     });
     setSelecting(true);
@@ -1228,19 +1246,19 @@ function FixDateToDoctorTab({ structures }) {
       <section className="slot-options-panel">
         <header className="slot-options-head"><h2>Date Options</h2><div>
           <button type="button" disabled={selecting} onClick={() => setSelecting(true)}>Select</button>
-          <button type="button" disabled={!selecting} onClick={() => { setSelecting(false); setDoctor("<ALL>"); setStructureId(""); resetPreview(); }}>Cancel</button>
+          <button type="button" disabled={!selecting} onClick={() => { setSelecting(false); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
         </div></header>
         <div className="slot-options-body">
           <section className="slot-options-section">
             <h3>Doctor &amp; Slot Structure</h3>
             <div className="slot-options-grid">
               <label htmlFor="opa-date-doctor">Doctor Name</label>
-              <select id="opa-date-doctor" disabled={!selecting || preview.length > 0} value={preview[0]?.doctor || doctor} onChange={event => { setDoctor(event.target.value); setStructureId(""); resetPreview(); }}>
+              <select id="opa-date-doctor" disabled={!selecting || preview.length > 0} value={preview[0]?.doctor || doctor} onChange={event => { const next = event.target.value; setDoctor(next); chooseStructure(preferredStructure(next)?.id || ""); }}>
                 <option>&lt;ALL&gt;</option>{DOCTORS.map(name => <option key={name}>{name}</option>)}
               </select>
               <label htmlFor="opa-date-structure">Structure Name</label>
               <div className="slot-structure-row">
-                <select id="opa-date-structure" disabled={!selecting || !choices.length || preview.length > 0} value={structure?.id || ""} onChange={event => { setStructureId(event.target.value); resetPreview(); }}>
+                <select id="opa-date-structure" disabled={!selecting || !choices.length || preview.length > 0} value={structure?.id || ""} onChange={event => chooseStructure(event.target.value)}>
                   {!choices.length && <option value=""></option>}
                   {choices.map(item => <option key={item.id} value={item.id}>{structures.indexOf(item) + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}
                 </select>
@@ -1257,10 +1275,10 @@ function FixDateToDoctorTab({ structures }) {
               <span>Auto-Create Date Structure<br />with Day-Closure Module</span>
               <div className="patient-app-row-react"><button type="button" role="switch" aria-label="Auto-create date structure" aria-checked={autoCreate} onClick={() => setAutoCreate(value => !value)}>{autoCreate ? "Enabled" : "Disabled"}</button></div>
               <label htmlFor="opa-date-days">Pre-Booking Days</label>
-              <div><input id="opa-date-days" type="number" min="1" max="366" value={days} onChange={event => { setDays(event.target.value); resetPreview(); }} /> Days</div>
+              <div><input id="opa-date-days" type="number" min="1" max="366" value={days} onChange={event => { dateRangeEdited.current = true; setDays(event.target.value); resetPreview(); }} /> Days</div>
               <span>Pre-Booking Dates</span>
               <div className="opa-date-range">
-                <label htmlFor="opa-date-from">From</label><input id="opa-date-from" type="date" value={startDate} onChange={event => { setStartDate(event.target.value); resetPreview(); }} /><small>{weekday(startDate)}</small>
+                <label htmlFor="opa-date-from">From</label><input id="opa-date-from" type="date" value={startDate} onChange={event => { dateRangeEdited.current = true; setStartDate(event.target.value); resetPreview(); }} /><small>{weekday(startDate)}</small>
                 <label htmlFor="opa-date-to">To</label><input id="opa-date-to" type="date" value={endDate} readOnly /><small>{weekday(endDate)}</small>
                 <button type="button" disabled={!structure || !startDate || !dayCount} onClick={generatePreview}>Generate</button>
               </div>
