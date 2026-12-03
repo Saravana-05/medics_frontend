@@ -7,24 +7,27 @@ import {
   UserPlus, Clock as ClockIcon, CalendarDays, Pill, Syringe,
   Scissors, Baby as BabyIcon, HeartPulse, Ambulance, Bed,
   DoorOpen, UserRound, Building2, Wallet, BadgeCheck,
-  ChevronRight, Download, Printer, Edit3, Camera
+  ChevronRight, Download, Printer, Edit3, Camera,
+  Home as HomeIcon, Phone as PhoneIcon, Users, Calendar as CalendarIcon,
+  Stethoscope as StethoscopeIcon, Shield as ShieldIcon, Baby as BabyIcon2,
+  Hospital as HospitalIcon2
 } from "lucide-react";
 
 function InfoCard({ label, value, icon: Icon, color, onClick }) {
   return (
     <div
       onClick={onClick}
-      className="p-3 rounded-lg border cursor-pointer transition-all duration-200 hover:shadow-md group"
+      className="px-3 py-2 rounded-lg border cursor-pointer transition-all duration-200 hover:shadow-md group"
       style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
       onMouseEnter={(e) => e.currentTarget.style.borderColor = color}
       onMouseLeave={(e) => e.currentTarget.style.borderColor = "var(--color-border)"}
     >
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <div className="text-[0.6rem] font-bold uppercase tracking-wide mb-1" style={{ color: "var(--color-text-muted)" }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-1 min-w-0 items-center gap-2">
+          <div className="shrink-0 text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
             {label}
           </div>
-          <div className="text-sm font-semibold" style={{ color: "var(--color-text-base)" }}>
+          <div className="min-w-0 truncate text-sm font-semibold whitespace-nowrap" title={typeof value === "string" ? value : undefined} style={{ color: "var(--color-text-base)" }}>
             {value || "—"}
           </div>
         </div>
@@ -41,15 +44,16 @@ function InfoCard({ label, value, icon: Icon, color, onClick }) {
 
 function DetailRow({ label, value, icon: Icon, valueColor, bold, subtitle }) {
   return (
-    <div className="flex items-start py-2 border-b" style={{ borderColor: "var(--color-border)" }}>
-      <div className="w-24 flex items-center gap-1.5">
+    <div className="flex items-center gap-2 py-1 border-b" style={{ borderColor: "var(--color-border)" }}>
+      <div className="w-36 shrink-0 flex items-center gap-1.5">
         {Icon && <Icon size={12} style={{ color: "var(--color-text-muted)" }} />}
-        <span className="text-[0.68rem] font-semibold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-[12px] font-semibold tracking-wide whitespace-nowrap" style={{ color: "var(--color-text-muted)" }}>
           {label}
         </span>
       </div>
-      <div className="flex-1">
-        <div className={`text-sm ${bold ? "font-bold" : "font-medium"}`}
+      <div className="flex-1 min-w-0">
+        <div className={`truncate text-sm whitespace-nowrap ${bold ? "font-bold" : "font-medium"}`}
+          title={typeof value === "string" ? value : undefined}
           style={{ color: valueColor || "var(--color-text-base)" }}>
           {value || "—"}
         </div>
@@ -61,26 +65,7 @@ function DetailRow({ label, value, icon: Icon, valueColor, bold, subtitle }) {
   );
 }
 
-function Section({ title, icon: Icon, color, children, action }) {
-  return (
-    <div className="mb-6">
-      <div className="flex items-center justify-between mb-3 pb-1 border-b-2" style={{ borderColor: color }}>
-        <div className="flex items-center gap-2">
-          <Icon size={16} style={{ color }} />
-          <h4 className="text-[0.75rem] font-extrabold uppercase tracking-wide" style={{ color }}>{title}</h4>
-        </div>
-        {action && (
-          <button className="text-[0.6rem] flex items-center gap-0.5" style={{ color: "var(--color-text-muted)" }}>
-            {action} <ChevronRight size={10} />
-          </button>
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function StatusBadge({ status, type }) {
+function StatusBadge({ status, type, large }) {
   const getStatusColor = () => {
     if (type === "priority") return status === "Urgent" ? "var(--color-danger)" : "var(--color-success)";
     if (type === "fee")      return status === "Cash"   ? "var(--color-primary)" : "var(--color-info)";
@@ -88,69 +73,125 @@ function StatusBadge({ status, type }) {
     return "var(--color-primary)";
   };
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.6rem] font-bold"
+    <span title={status} className={`inline-flex max-w-full items-center gap-1 rounded-full font-bold ${large ? "px-2.5 py-1 text-sm" : "px-2 py-0.5 text-xs"}`}
       style={{ background: `${getStatusColor()}20`, color: getStatusColor() }}>
-      {status === "Urgent"    && <AlertCircle size={10} />}
-      {status === "Follow-up" && <Activity size={10} />}
-      {status}
+      {status === "Urgent"    && <AlertCircle size={large ? 13 : 10} />}
+      {status === "Follow-up" && <Activity size={large ? 13 : 10} />}
+      <span className="truncate">{status}</span>
     </span>
   );
 }
 
-// Header height for scroll calculation
-const HEADER_H  = 88;  // patient header block
-const FOOTER_H  = 40;  // quick-stats footer (popup only)
+function DropdownRow({ label, value, onChange, options, icon: Icon }) {
+  return (
+    <div className="flex items-center gap-2 py-1 border-b" style={{ borderColor: "var(--color-border)" }}>
+      <div className="w-36 shrink-0 flex items-center gap-1.5">
+        {Icon && <Icon size={12} style={{ color: "var(--color-text-muted)" }} />}
+        <span className="text-[12px] font-semibold tracking-wide whitespace-nowrap" style={{ color: "var(--color-text-muted)" }}>
+          {label}
+        </span>
+      </div>
+      <div className="flex-1 min-w-0">
+        <select
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          className="w-full bg-transparent text-sm font-medium outline-none cursor-pointer"
+          style={{ color: "var(--color-text-base)" }}
+        >
+          {options.map(option => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+const toDateInputValue = value => {
+  const text = String(value || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const match = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return match ? `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}` : "";
+};
+
+const formatInsuranceDate = value => {
+  const isoDate = toDateInputValue(value);
+  if (!isoDate) return value || "—";
+  const [year, month, day] = isoDate.split("-");
+  return `${day}/${month}/${year}`;
+};
+
+function SectionEditForm({ fields, value, onChange, onSave, onCancel }) {
+  return (
+    <div className="space-y-2">
+      {fields.map(({ key, label }) => (
+        <label key={key} className="grid grid-cols-[112px_minmax(0,1fr)] items-center gap-2 text-xs">
+          <span className="font-semibold" style={{ color: "var(--color-text-muted)" }}>{label}</span>
+          <input type={fields.find(field => field.key === key)?.type || "text"} value={fields.find(field => field.key === key)?.type === "date" ? toDateInputValue(value[key]) : value[key] || ""} onChange={event => onChange({ ...value, [key]: event.target.value })} className="h-7 min-w-0 border px-2 text-sm outline-none" style={{ borderColor: "var(--color-border)", color: "var(--color-text-base)" }} />
+        </label>
+      ))}
+      <div className="flex justify-end gap-1">
+        <button type="button" onClick={onSave} className="flex h-7 items-center gap-1 px-2 text-xs text-white" style={{ background: "var(--color-success)" }}><CheckCircle size={12} />Save</button>
+        <button type="button" onClick={onCancel} className="flex h-7 items-center gap-1 px-2 text-xs text-white" style={{ background: "var(--color-danger)" }}><XCircle size={12} />Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// Tab configuration — each tab renders as a vertical colored bar + icon button
+const TABS = [
+  { key: "address",     label: "Address",       icon: MapPin,       color: "#4a90d9" },
+  { key: "appointment", label: "Appointment",   icon: CalendarIcon, color: "#f5b301" },
+];
+
+const PROFILE_HEADER_H = 50;
+const FOOTER_H = 40;
 
 export default function PatientInfoPanel({
   patient,
-  isPopup    = false,
-  popupWidth  = 384,   // px — passed from LeftSidebar
-  popupHeight = 600,   // px — passed from LeftSidebar (dynamic)
+  isPopup = false,
+  popupWidth = 384,
+  popupHeight = 600,
 }) {
   const [imageError, setImageError] = useState(false);
+  const [activeTab, setActiveTab] = useState("address");
+  const p = patient || {};
+  const [appointmentPriority, setAppointmentPriority] = useState("Normal");
+  const [appointmentBilling, setAppointmentBilling] = useState("Self");
+  const [visitType, setVisitType] = useState("Follow Up");
+  const [insurance, setInsurance] = useState(p.insurer || { name: "", plan: "", period: "", claim: "" });
+  const [company, setCompany] = useState(p.company || { name: "Trisul Enterprises and Engineering Services Private Limited", designation: "Foreman", staffId: "A100302" });
+  const [editingSection, setEditingSection] = useState(null);
+  const [editDraft, setEditDraft] = useState({});
+  const insuranceEndDate = toDateInputValue(insurance.period);
+  const insuranceStatus = insuranceEndDate
+    ? (new Date(`${insuranceEndDate}T23:59:59`) >= new Date() ? "Active" : "Elapsed")
+    : "Unknown";
 
-  if (!patient) {
-    return (
-      <div className="flex items-center justify-center rounded-lg"
-        style={{
-          width:  popupWidth,
-          height: popupHeight,
-          background: "var(--color-surface)",
-          border: "1px solid var(--color-border)",
-        }}>
-        <div className="text-center">
-          <User size={32} style={{ color: "var(--color-text-subtle)" }} />
-          <p className="text-sm mt-2" style={{ color: "var(--color-text-muted)" }}>No patient selected</p>
-        </div>
-      </div>
-    );
-  }
+  const startEditing = (section, value) => {
+    setEditingSection(section);
+    setEditDraft({ ...value });
+  };
 
-  const p = patient;
+  const saveSection = () => {
+    if (editingSection === "insurance") setInsurance(editDraft);
+    if (editingSection === "company") setCompany(editDraft);
+    setEditingSection(null);
+  };
 
   const patientData = {
     address: p.address || {
-      line1: "Ram Krishna Apartments",
-      line2: "12/24, Srinivasapuram 3rd St.",
-      line3: "Samayanallur – 625 102",
-      line4: "Madurai Dt",
-      phone: "9855523456",
+      line1: "",
+      line2: "",
+      line3: "",
+      line4: "",
+      phone: "",
     },
-    attendant: p.attendant || { name: "Sri.Krishnaswamy", relationship: "Husband", phone: "9300440039" },
-    appointment: p.appointment || { datetime: "Today, 10:30 AM", priority: "Normal" },
-    todaysVisit: p.todaysVisit || { type: "Follow-up", firstVisit: "02/01/2024", visitCount: "5th visit", corporate: "ABC Corp Ltd", fee: "Cash" },
-    insurer:    p.insurer    || { name: "Star Health", plan: "Family Floater", period: "2024-2025", claim: "Yes (₹25,000)" },
-    gynacInfo:  p.gynacInfo  || null,
-    ipInfo:     p.ipInfo     || { ward: "General Ward", bed: "Bed No. 12A", admitDate: "15/02/2024", consultant: "Dr. Aravind Kumar" },
+    appointment: p.appointment || { datetime: "", priority: "" },
+    insurer: insurance,
   };
-
-  // Scrollable content area height
-  const footerH       = isPopup ? FOOTER_H : 0;
-  const scrollAreaH   = popupHeight - HEADER_H - footerH;
 
   // Get the initial letter for fallback avatar
   const getInitials = () => {
-    const name = patient.name || "Patient";
+    const name = p.name || "Patient";
     const parts = name.split(" ");
     if (parts.length >= 2) {
       return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
@@ -158,97 +199,17 @@ export default function PatientInfoPanel({
     return name.substring(0, 2).toUpperCase();
   };
 
-  return (
-    <div
-      className="flex flex-col overflow-hidden rounded-lg shadow-2xl"
-      style={{
-        width:      popupWidth,
-        height:     popupHeight,
-        background: "linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)",
-        border:     isPopup ? "1px solid var(--color-border)" : "none",
-        borderLeft: !isPopup ? "2px solid var(--color-primary)" : undefined,
-      }}
-    >
-      {/* ── HEADER ──────────────────────────────────────────────────────── */}
-      <div
-        className="flex-shrink-0 p-4 border-b"
-        style={{
-          background:   "linear-gradient(135deg, var(--color-primary-muted) 0%, var(--color-surface) 100%)",
-          borderColor:  "var(--color-border)",
-          height:       HEADER_H,
-        }}
-      >
-        <div className="flex items-center gap-3 h-full">
-          {/* Avatar with Photo Support */}
-          <div className="relative flex-shrink-0 rounded-full overflow-hidden group"
-            style={{ width: 56, height: 56,
-              background: "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%)" }}>
-            
-            {patient.photo && !imageError ? (
-              <img
-                src={patient.photo}
-                alt={patient.name}
-                className="w-full h-full object-cover"
-                onError={() => setImageError(true)}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <span className="text-white font-bold text-lg">{getInitials()}</span>
-              </div>
-            )}
-            
-            {/* Edit/Camera button overlay */}
-            <button className="absolute bottom-0 right-0 p-1 rounded-full bg-white shadow-md transition-all opacity-0 group-hover:opacity-100">
-              <Camera size={10} style={{ color: "var(--color-primary)" }} />
-            </button>
-          </div>
+  // Header detail values — plain text, no icons/labels, shown in 2 rows separated by "|"
+  const headerRows = [
+    [`${p.age || "—"} yrs*`, p.gender || "—", p.bloodGroup || "—"],
+    ["18/06/1995*", "Adult", "Married"],
+  ];
 
-          {/* Name + vitals */}
-          <div className="flex-1 min-w-0">
-            <h3 className="text-base font-bold truncate" style={{ color: "var(--color-text-base)" }}>
-              {patient.name || "Smt. Vijayalakshmi"}
-            </h3>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <span className="text-xs flex items-center gap-1" style={{ color: "var(--color-text-muted)" }}>
-                <Activity size={10} /> {patient.age || 29} yrs
-              </span>
-              <span className="w-1 h-1 rounded-full" style={{ background: "var(--color-text-muted)" }} />
-              <span className="text-xs flex items-center gap-1" style={{ color: "var(--color-text-muted)" }}>
-                <Heart size={10} /> {patient.bloodGroup || "O+"}
-              </span>
-              {patient.gender && (
-                <>
-                  <span className="w-1 h-1 rounded-full" style={{ background: "var(--color-text-muted)" }} />
-                  <span className="text-xs flex items-center gap-1" style={{ color: "var(--color-text-muted)" }}>
-                    <User size={10} /> {patient.gender === "F" ? "Female" : "Male"}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-1 flex-shrink-0">
-            <button className="p-1.5 rounded-lg transition-all hover:bg-white/50" style={{ background: "var(--color-surface)" }}>
-              <Printer size={14} style={{ color: "var(--color-text-muted)" }} />
-            </button>
-            <button className="p-1.5 rounded-lg transition-all hover:bg-white/50" style={{ background: "var(--color-surface)" }}>
-              <Download size={14} style={{ color: "var(--color-text-muted)" }} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── SCROLLABLE CONTENT WITH ALL SECTIONS ── */}
-      <div
-        className="overflow-y-auto p-4"
-        style={{
-          height:    scrollAreaH,
-          flexShrink: 0,
-        }}
-      >
-        {/* ADDRESS SECTION */}
-        <Section title="Address" icon={MapPin} color="var(--color-primary)">
+  // Render content based on active tab
+  const renderContent = () => {
+    switch (activeTab) {
+      case "address":
+        return (
           <div className="space-y-2">
             {[patientData.address.line1, patientData.address.line2, patientData.address.line3, patientData.address.line4]
               .filter(Boolean).map((line, i) => (
@@ -266,92 +227,172 @@ export default function PatientInfoPanel({
               </div>
             )}
           </div>
-        </Section>
-
-        {/* ATTENDANT SECTION */}
-        <Section title="Attendant Information" icon={UserPlus} color="var(--color-info)">
-          <div className="space-y-3">
-            <InfoCard label="Name" value={patientData.attendant.name} icon={User} color="var(--color-info)" />
-            <div className="grid grid-cols-2 gap-2">
-              <InfoCard label="Relationship" value={patientData.attendant.relationship} color="var(--color-info)" />
-              <InfoCard label="Phone" value={patientData.attendant.phone} icon={Phone} color="var(--color-primary)" />
-            </div>
-          </div>
-        </Section>
-
-        {/* APPOINTMENT SECTION */}
-        <Section title="Appointment Details" icon={Calendar} color="var(--color-warning)">
+        );
+      case "appointment":
+        return (
           <div className="space-y-2">
-            <DetailRow label="Date & Time" value={patientData.appointment.datetime} icon={Clock} />
-            <DetailRow label="Priority" value={<StatusBadge status={patientData.appointment.priority} type="priority" />} icon={AlertCircle} />
-          </div>
-        </Section>
-
-        {/* TODAY'S VISIT SECTION */}
-        <Section title="Today's Visit" icon={Stethoscope} color="var(--color-success)">
-          <div className="space-y-2">
-            <DetailRow label="Visit Type" value={<StatusBadge status={patientData.todaysVisit.type} />} icon={Activity} />
-            <DetailRow label="First Visit" value={patientData.todaysVisit.firstVisit} subtitle={patientData.todaysVisit.visitCount} icon={CalendarDays} />
-            <DetailRow label="Corporate" value={patientData.todaysVisit.corporate} icon={Building2} />
-            <DetailRow label="Fee Type" value={<StatusBadge status={patientData.todaysVisit.fee} type="fee" />} icon={Wallet} />
-          </div>
-        </Section>
-
-        {/* INSURER SECTION */}
-        <Section title="Insurance Details" icon={Shield} color="var(--color-primary)">
-          <div className="space-y-2">
-            <InfoCard label="Provider" value={patientData.insurer.name} icon={Building2} color="var(--color-primary)" />
-            <DetailRow label="Plan" value={patientData.insurer.plan} icon={FileText} />
-            <DetailRow label="Period" value={patientData.insurer.period} icon={Calendar} />
-            <DetailRow label="Claim Status" value={<StatusBadge status={patientData.insurer.claim} type="claim" />} icon={CheckCircle} />
-          </div>
-        </Section>
-
-        {/* GYNAC SECTION */}
-        {patientData.gynacInfo ? (
-          <Section title="Gynecology Information" icon={Baby} color="#d946ef">
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                <InfoCard label="LMP" value={patientData.gynacInfo.lmp} color="#d946ef" />
-                <InfoCard label="EDD" value={patientData.gynacInfo.edd} color="#d946ef" />
-              </div>
-              <DetailRow label="Doctor" value={patientData.gynacInfo.doc} icon={User} />
-              <div className="grid grid-cols-2 gap-2 mt-2">
-                <InfoCard label="Pregnancies" value={patientData.gynacInfo.pregnancies} />
-                <InfoCard label="Deliveries" value={patientData.gynacInfo.deliveries} />
-                <InfoCard label="Abortions" value={patientData.gynacInfo.abortions} />
-                <InfoCard label="Living Children" value={patientData.gynacInfo.livingChildren} />
+            {/* Appointment Today — replaces the old generic Date & Time /
+                Priority rows with this more detailed breakdown. */}
+            <div>
+              <div className="mb-2 whitespace-nowrap text-xs font-bold tracking-wide" style={{ color: "var(--color-text-muted)" }}>Appointment Today</div>
+              <div className="space-y-2">
+                <DetailRow label="Request Dt-Time" value="18/06/2026 12:05 pm" icon={Clock} />
+                <DetailRow label="Appt.Dt-Time" value="19/06/2026 04:00 pm" icon={CalendarIcon} />
+                <DropdownRow label="Visit Type" value={visitType} onChange={setVisitType} options={["New Instance", "First Visit", "Follow Up"]} icon={UserCheck} />
+                <DropdownRow label="Priority" value={appointmentPriority} onChange={setAppointmentPriority} options={["Normal", "Urgent", "Emergency"]} icon={AlertCircle} />
+                <DropdownRow label="Billing" value={appointmentBilling} onChange={setAppointmentBilling} options={["Self", "Insurance", "Corporate"]} icon={Wallet} />
               </div>
             </div>
-          </Section>
-        ) : null}
 
-        {/* IP INFO SECTION */}
-        <Section title="In-Patient Information" icon={Hospital} color="var(--color-info)">
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <InfoCard label="Ward" value={patientData.ipInfo.ward} icon={DoorOpen} color="var(--color-info)" />
-              <InfoCard label="Bed" value={patientData.ipInfo.bed} icon={Bed} color="var(--color-info)" />
+            {/* Insurance Information — merged in from the removed Insurance tab. */}
+            <div className="pt-2 mt-2 border-t" style={{ borderColor: "var(--color-border)" }}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="whitespace-nowrap text-xs font-bold tracking-wide" style={{ color: "var(--color-text-muted)" }}>Insurance Information</div>
+                  <span className="rounded-full px-2 py-0.5 text-[0.6rem] font-bold" style={{ background: insuranceStatus === "Active" ? "#dcfce7" : insuranceStatus === "Elapsed" ? "#fee2e2" : "#f3f4f6", color: insuranceStatus === "Active" ? "#15803d" : insuranceStatus === "Elapsed" ? "#b91c1c" : "#6b7280" }}>{insuranceStatus}</span>
+                </div>
+                {editingSection !== "insurance" && <button type="button" onClick={() => startEditing("insurance", insurance)} className="p-1" title="Edit insurance information"><Edit3 size={13} style={{ color: "var(--color-primary)" }} /></button>}
+              </div>
+              {editingSection === "insurance" ? (
+                <SectionEditForm fields={[{ key: "name", label: "Provider" }, { key: "plan", label: "Plan" }, { key: "period", label: "Period", type: "date" }, { key: "claim", label: "Claim Status" }]} value={editDraft} onChange={setEditDraft} onSave={saveSection} onCancel={() => setEditingSection(null)} />
+              ) : <div className="space-y-2">
+                <InfoCard label="Provider" value={patientData.insurer.name} color="var(--color-primary)" />
+                <DetailRow label="Plan" value={patientData.insurer.plan} icon={FileText} />
+                <DetailRow label="Period" value={formatInsuranceDate(patientData.insurer.period)} icon={Calendar} />
+                <DetailRow label="Claim Status" value={<StatusBadge status={patientData.insurer.claim} type="claim" large />} icon={CheckCircle} />
+              </div>}
             </div>
-            <DetailRow label="Admit Date" value={patientData.ipInfo.admitDate} icon={CalendarDays} />
-            <DetailRow label="Consultant" value={patientData.ipInfo.consultant} icon={UserRound} />
-          </div>
-        </Section>
 
-        {/* Last Visit & Follow-up Info - Additional Section */}
-        <div className="mt-4 pt-3 border-t" style={{ borderColor: "var(--color-border)" }}>
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-1">
-              <TrendingUp size={12} style={{ color: "var(--color-success)" }} />
-              <span style={{ color: "var(--color-text-muted)" }}>Last Visit:</span>
-              <span className="font-semibold" style={{ color: "var(--color-text-base)" }}>02/03/2024</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <HeartPulse size={12} style={{ color: "var(--color-danger)" }} />
-              <span style={{ color: "var(--color-text-muted)" }}>Follow-up:</span>
-              <span className="font-semibold" style={{ color: "var(--color-primary)" }}>15/03/2024</span>
+            {/* Company Information — 3rd section after Insurance Information. */}
+            <div className="pt-2 mt-2 border-t" style={{ borderColor: "var(--color-border)" }}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="whitespace-nowrap text-xs font-bold tracking-wide" style={{ color: "var(--color-text-muted)" }}>Company Information</div>
+                {editingSection !== "company" && <button type="button" onClick={() => startEditing("company", company)} className="p-1" title="Edit company information"><Edit3 size={13} style={{ color: "var(--color-primary)" }} /></button>}
+              </div>
+              {editingSection === "company" ? (
+                <SectionEditForm fields={[{ key: "name", label: "Name" }, { key: "designation", label: "Staff Designation" }, { key: "staffId", label: "Staff ID" }]} value={editDraft} onChange={setEditDraft} onSave={saveSection} onCancel={() => setEditingSection(null)} />
+              ) : <div className="space-y-2">
+                <InfoCard label="Name" value={company.name} color="var(--color-primary)" />
+                <DetailRow label="Staff Designation" value={company.designation} icon={Briefcase} />
+                <DetailRow label="Staff ID" value={company.staffId} icon={BadgeCheck} />
+              </div>}
             </div>
           </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div
+      className="flex flex-col overflow-hidden rounded-lg shadow-2xl"
+      style={{
+        width: popupWidth,
+        height: popupHeight,
+        background: "linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)",
+        border: isPopup ? "1px solid var(--color-border)" : "none",
+        borderLeft: !isPopup ? "2px solid var(--color-primary)" : undefined,
+      }}
+    >
+      {/* "Profile Information" toolbar — same treatment as the Caution tab's
+          own header (solid tab-accent background, fixed height), using the
+          Profile tab's own color (#eb6367 in LeftSidebar's LEFT_TABS). */}
+      <div className="px-3 py-2 border-b flex items-center justify-between"
+        style={{ background: "#eb6367", borderColor: "#eb6367", height: PROFILE_HEADER_H, flexShrink: 0 }}>
+        <span className="text-base font-bold text-white">Patient Information</span>
+      </div>
+
+      {/* Patient identity header: Name left / ID right, photo centered,
+          details in two columns (icon + value only, no labels). */}
+      <div
+        className="flex-shrink-0 px-4 py-3 border-b flex flex-col gap-3"
+        style={{
+          background: "linear-gradient(135deg, #eef6fb 0%, #ffffff 100%)",
+          borderColor: "var(--color-border)",
+        }}
+      >
+        {/* Row 1: name (left) + patient ID (right), no label */}
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-[1.125rem] font-bold truncate" style={{ color: "var(--color-text-base)" }}>
+            {p.name || "—"}
+          </h3>
+          <span
+            className="flex-shrink-0 rounded-md px-2.5 py-1 text-[0.775rem] font-semibold"
+            style={{ background: "var(--color-primary-muted)", color: "var(--color-primary)" }}
+          >
+            {p.id || p.patientId || "—"}
+          </span>
+        </div>
+
+        {/* Row 2: photo, centered */}
+        <div className="flex justify-center">
+          <div
+            className="relative rounded-full overflow-hidden group shadow-md"
+            style={{
+              width: 96,
+              height: 96,
+              background: "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%)",
+              border: "3px solid white",
+            }}
+          >
+            {p.photo && !imageError ? (
+              <img
+                src={p.photo}
+                alt={p.name}
+                className="w-full h-full object-cover"
+                style={{ objectPosition: "center 20%" }}
+                onError={() => setImageError(true)}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <span className="text-white font-bold text-3xl">{getInitials()}</span>
+              </div>
+            )}
+            <button
+              className="absolute bottom-1 right-1 p-1 rounded-full bg-white shadow-md transition-all opacity-0 group-hover:opacity-100"
+              title="Change photo"
+            >
+              <Camera size={10} style={{ color: "var(--color-primary)" }} />
+            </button>
+          </div>
+        </div>
+
+        {/* Row 3: details in 2 rows, values only, separated by pipes */}
+        <div className="flex flex-col items-center gap-1 text-sm" style={{ color: "var(--color-text-base)" }}>
+          {headerRows.map((row, i) => (
+            <div key={i} className="flex items-center gap-2 whitespace-nowrap">
+              {row.map((value, j) => (
+                <span key={j} className="flex items-center gap-2">
+                  {j > 0 && <span style={{ color: "var(--color-border-strong)" }}>|</span>}
+                  <span>{value}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Simple section navigation leaves more room for profile information. */}
+      <div className="flex-shrink-0 grid grid-cols-2 gap-1 p-2 border-b" style={{ background: "var(--color-surface)", borderColor: "var(--color-border)" }}>
+        {TABS.map(tab => {
+          const isActive = activeTab === tab.key;
+          const Icon = tab.icon;
+          return (
+            <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+              className="flex items-center justify-center gap-1.5 px-2 transition-all"
+              style={{ height: 38, background: isActive ? tab.color : "var(--color-surface-alt)", color: isActive ? "white" : "var(--color-text-base)", border: `1px solid ${isActive ? tab.color : "var(--color-border)"}`, boxShadow: isActive ? "0 2px 5px rgba(0,0,0,0.15)" : "none" }}>
+              <Icon size={13} />
+              <span className="text-[0.67rem] font-bold truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── CONTENT ── */}
+      <div className="flex-1 min-h-0 overflow-y-auto p-3">
+        <div className="rounded-lg border p-3" style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}>
+          {renderContent()}
         </div>
       </div>
 

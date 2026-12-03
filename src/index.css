@@ -1,92 +1,205 @@
 @import "tailwindcss";
 
-/* * {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-} */
+/* ═══════════════════════════════════════════════════════════════════════════
+   MEDIX DESIGN SYSTEM — Tailwind v4 theme config
+   ───────────────────────────────────────────────────────────────────────────
+   Tailwind v4 is configured in CSS (no tailwind.config.js). Every token in the
+   @theme block below is generated as BOTH:
+     • a Tailwind utility  → bg-primary, text-danger, font-sans, text-2xs, …
+     • a raw CSS variable  → var(--color-primary), var(--font-inter), …
+   so existing var(--…) references keep working while new code can use utilities.
 
-/* ─── Medix Design Tokens ─────────────────────────────────────────────────── */
+   Base font family for ALL screens is Inter.
+   Colors, font-sizes, letter-spacing & font-weights are standardized here and
+   reused everywhere (values seeded from VitalSignsSection.jsx).
+   ═══════════════════════════════════════════════════════════════════════════ */
 :root {
-  /* Brand */
-  --color-primary:        #0f6cbd;   /* deep medical blue  */
-  --color-primary-light:  #3b8fd4;   /* hover / accents    */
-  --color-primary-dark:   #094d8f;   /* pressed / sidebar  */
-  --color-primary-muted:  #e8f2fb;   /* tinted backgrounds */
+  /* ── Font families — Inter everywhere ── */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-inter: 'Inter', sans-serif;
+  --font-display: 'Inter', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'Inter', sans-serif;
 
-  /* Tabs */
-  --color-drugs:          #1a7f5a;   /* green  – Drugs      */
-  --color-drugs-light:    #e6f5f0;
-  --color-lab:            #b45309;   /* amber  – LAB        */
-  --color-lab-light:      #fef3e2;
-  --color-services:       #1565c0;   /* blue  – Services    */
-  --color-services-light: #e3f0fc;
+  /* ── Brand ── */
+  --color-primary: #0f6cbd;
+  /* deep medical blue   */
+  --color-primary-light: #3b8fd4;
+  /* hover / accents     */
+  --color-primary-dark: #094d8f;
+  /* pressed / sidebar   */
+  --color-primary-muted: #e8f2fb;
+  /* tinted backgrounds  */
 
-  /* Neutrals */
-  --color-surface:        #ffffff;
-  --color-surface-alt:    #f4f7fb;   /* page background    */
-  --color-border:         #d1dce9;
-  --color-border-strong:  #a8bcd4;
+  /* ── Tabs ── one shared brand palette (navy / red / blue / cream) reused
+     verbatim across every tab, table header, and accent in the app instead of
+     each tab having its own unrelated hue. */
+  --color-drugs: #768aab;
+  /* light blue – Drugs (tab button itself) */
+  --color-drugs-light: #e3eef9;
+  /* Separate from the tab color above — used only by the entry table
+     header and the Drug Group Prescription panel header, so changing
+     this never touches the tab button. */
+  --color-drugs-header: #a7b3ce;
+  --color-drugs-header-light: #eef0f6;
+  --color-lab: #63cec4;
+  /* teal   – Lab (tab button itself) */
+  --color-lab-light: #e3f7f5;
+  /* Separate from the tab color above — used only by the entry table
+     header and the Lab Test Group panel header, so changing this never
+     touches the tab button. */
+  --color-lab-header: #90e5dd;
+  --color-lab-header-light: #e6faf7;
+  --color-services: #c6bcb3;
+  /* taupe  – Services (tab button itself) */
+  --color-services-light: #f2efec;
+  /* Separate from the tab color above — used only by the entry table
+     header and the Service Reports panel header, so changing this never
+     touches the tab button. */
+  --color-services-header: #d9d1c0;
+  --color-services-header-light: #f6f2e9;
+  --color-iptime: #b3b3bd;
+  /* gray   – IP Time-line (tab + view table header) */
+  --color-iptime-light: #eeeef1;
+  /* Separate from the tab color above — used only by the entry table
+     header and the Patient Group Service panel header, so changing the
+     tab color never touches those. */
+  --color-iptime-header: #cccccf;
+  --color-iptime-header-light: #f2f2f3;
+  --color-careplan: #ff6b7a;
+  /* coral  – Care-Plan     */
+  --color-careplan-light: #fce6e8;
+  /* Separate from the tab color above — used only by the Care-Plan
+     Template panel header, so changing this never touches the tab
+     button or table header. */
+  --color-careplan-header: #ffb8be;
+  --color-careplan-header-light: #fff0f1;
+  --color-info: #0ea5e9;
+  /* blue   – Info/Findings */
+  --color-info-light: #c8eef4;
 
-  /* Text */
-  --color-text-base:      #1a2535;
-  --color-text-muted:     #5a728a;
-  --color-text-subtle:    #8fa3b8;
-  --color-text-inverse:   #ffffff;
+  /* ── Neutrals ── */
+  --color-surface: #ffffff;
+  --color-surface-alt: #f4f7fb;
+  /* page background */
+  --color-border: #d1dce9;
+  --color-border-strong: #a8bcd4;
 
-  /* Semantic */
-  --color-success:        #17a765;
-  --color-warning:        #f59e0b;
-  --color-danger:         #dc2626;
-  --color-info:           #0ea5e9;
+  /* ── Text ── */
+  --color-text-base: #1a2535;
+  --color-text-muted: #5a728a;
+  --color-text-subtle: #8fa3b8;
+  --color-text-inverse: #ffffff;
 
-  /* Role badges */
-  --color-role-op:        #0f6cbd;
-  --color-role-office:    #6d28d9;
+  /* ── Semantic ── */
+  --color-success: #17a765;
+  --color-warning: #f59e0b;
+  --color-danger: #dc2626;
 
-  /* Sidebar */
-  --color-sidebar-bg:     #0a3a5c;
-  --color-sidebar-text:   #c8dff0;
-  --color-sidebar-hover:  #0f6cbd;
+  /* ── Role badges ── */
+  --color-role-op: #0f6cbd;
+  --color-role-office: #6d28d9;
+
+  /* ── Sidebar ── */
+  --color-sidebar-bg: #0a3a5c;
+  --color-sidebar-text: #c8dff0;
+  --color-sidebar-hover: #0f6cbd;
   --color-sidebar-active: #3b8fd4;
 
+  /* ── Vitals (standardized from VitalSignsSection.jsx) ── */
+  --color-value: #2563eb;
+  /* shared blue for every vital value */
+  --color-vital-bp: #2364aa;
+  --color-vital-temp: #ea7317;
+  --color-vital-pulse: #73bfb8;
+  --color-vital-spo2: #fec601;
+  --color-vital-blood: #ea7317;
+  --color-vital-height: #2364aa;
+  --color-vital-weight: #fec601;
+
+  /* ── Font sizes — extends Tailwind's xs/sm/…; adds the sub-xs sizes
+        used across compact medical UIs (from VitalSignsSection.jsx) ── */
+  --text-3xs: 0.5rem;
+  /* 8px  */
+  --text-2xs: 0.625rem;
+  /* 10px */
+  --text-tiny: 0.75rem;
+  /* 12px – alias of xs for readability */
+
+  /* Letter-spacing (0.05em / 0.1em from VitalSignsSection) maps to Tailwind's
+     built-in tracking-wider (0.05em) and tracking-widest (0.1em).
+     Font-weights map to font-semibold (600) / font-bold (700) / font-black. */
+}
+
+/* ─── Non-utility design tokens (kept as raw CSS variables) ───────────────── */
+:root {
   /* Elevation */
-  --shadow-sm:   0 1px 3px rgba(15,108,189,.08), 0 1px 2px rgba(0,0,0,.04);
-  --shadow-md:   0 4px 12px rgba(15,108,189,.12), 0 2px 6px rgba(0,0,0,.06);
-  --shadow-lg:   0 8px 28px rgba(15,108,189,.16), 0 4px 12px rgba(0,0,0,.08);
-  --shadow-card: 0 2px 8px rgba(15,108,189,.10);
+  --shadow-sm: 0 1px 3px rgba(15, 108, 189, .08), 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-md: 0 4px 12px rgba(15, 108, 189, .12), 0 2px 6px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 8px 28px rgba(15, 108, 189, .16), 0 4px 12px rgba(0, 0, 0, .08);
+  --shadow-card: 0 2px 8px rgba(15, 108, 189, .10);
 
   /* Radius */
-  --radius-sm:   4px;
-  --radius-md:   8px;
-  --radius-lg:   12px;
-  --radius-xl:   16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-pill: 9999px;
 
   /* Spacing scale (base 4 px) */
-  --space-1:  4px;
-  --space-2:  8px;
-  --space-3:  12px;
-  --space-4:  16px;
-  --space-5:  20px;
-  --space-6:  24px;
-  --space-8:  32px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Typography */
-  --font-display: 'DM Sans', sans-serif;
-  --font-body:    'Inter', sans-serif;
-  --font-mono:    'JetBrains Mono', monospace;
-
   /* Transitions */
-  --transition-fast:   150ms ease;
-  --transition-base:   220ms ease;
-  --transition-slow:   350ms ease;
+  --transition-fast: 150ms ease;
+  --transition-base: 220ms ease;
+  --transition-slow: 350ms ease;
+
+  /* Legacy font aliases → all resolve to Inter so any leftover
+     var(--font-archivo) / var(--font-worksans) references stay on-brand. */
+  --font-archivo: 'Inter', sans-serif;
+  --font-worksans: 'Inter', sans-serif;
+}
+
+/* ─── Tab Colours ─────────────────────────────────────────────────────────── */
+.tab-drugs {
+  --tab-color: var(--color-drugs);
+  --tab-bg: var(--color-drugs-light);
+}
+
+.tab-lab {
+  --tab-color: var(--color-lab);
+  --tab-bg: var(--color-lab-light);
+}
+
+.tab-services {
+  --tab-color: var(--color-services);
+  --tab-bg: var(--color-services-light);
+}
+
+.tab-iptime {
+  --tab-color: var(--color-iptime);
+  --tab-bg: var(--color-iptime-light);
+}
+
+.tab-careplan {
+  --tab-color: var(--color-careplan);
+  --tab-bg: var(--color-careplan-light);
 }
 
 /* ─── Global Base ─────────────────────────────────────────────────────────── */
-html { font-size: 15px; -webkit-font-smoothing: antialiased; }
+html {
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
 
 body {
   font-family: var(--font-body);
@@ -95,11 +208,399 @@ body {
   line-height: 1.6;
 }
 
+/* Inter for ALL screens — every element inherits unless it explicitly opts out. */
+*,
+::before,
+::after {
+  font-family: inherit;
+}
+
+/* Use alpha overlays instead of color-mix so the light OP/IP headers also
+   render in older Chrome on Windows 7. Solid colors remain as fallbacks. */
+.op-list-toolbar {
+  background: #87b6de;
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)),
+    linear-gradient(135deg, var(--color-primary-dark, #094d8f), var(--color-primary, #0f6cbd));
+}
+
+.ip-list-toolbar {
+  background: #ee9393;
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)),
+    var(--color-danger, #dc2626);
+}
+
+.ip-list-table-header {
+  background: #e03c3c;
+  background: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1)),
+    var(--color-danger, #dc2626);
+}
+
+/* Keep exact pixel sizing through WebKit scrollbar rules in old/new Chrome. */
+.patient-list-scrollbar {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.patient-list-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+}
+
+.patient-list-scrollbar::-webkit-scrollbar-thumb {
+  background: #6b7280;
+  border: 0;
+  border-radius: 0;
+}
+
+.patient-list-scrollbar::-webkit-scrollbar-track {
+  border-radius: 0;
+}
+
 /* Scrollbar */
-::-webkit-scrollbar        { width: 6px; height: 6px; }
-::-webkit-scrollbar-track  { background: var(--color-surface-alt); }
-::-webkit-scrollbar-thumb  { background: var(--color-border-strong); border-radius: var(--radius-pill); }
-::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
+::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-surface-alt);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9ca3af;
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+
+.patient-card-scrollbar {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.patient-card-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+/* Hides the scrollbar visually while keeping the element scrollable
+   (used on the grid-row containers so no slider/thumb shows). */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* Even thinner than the global 3px bar — used on the Prescription Entry
+   tab's dropdown popups (PortalDropdown) only. */
+.dropdown-thin-scrollbar {
+  scrollbar-width: thin;
+}
+
+.dropdown-thin-scrollbar::-webkit-scrollbar,
+.dropdown-thin-scrollbar *::-webkit-scrollbar {
+  width: 0.04px;
+  height: 0.04px;
+}
+
+/* Medicine/lab/service search keeps every result available while showing six
+   rows at a time, so its scrollbar remains clearly usable. */
+.search-results-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-subtle) transparent;
+}
+
+.search-results-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.search-results-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-text-subtle);
+  border-radius: 999px;
+}
+
+/* One shared geometry for every Prescription Entry dropdown option. */
+.prescription-dropdown-option {
+  height: 33px;
+  min-height: 33px;
+  max-height: 33px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Uniform height and focus treatment for every Prescription Entry control. */
+.prescription-entry-control {
+  height: 30px;
+  min-height: 30px;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.prescription-entry-control:focus,
+.prescription-entry-control:focus-visible {
+  background: #ffffff !important;
+  border-color: var(--color-border) !important;
+  outline: none;
+}
+
+.prescription-entry-placeholder::placeholder,
+.prescription-entry-control::placeholder {
+  color: #a7b3c0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.prescription-dropdown-placeholder {
+  color: #a7b3c0;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* Data values in Drug Group, Lab groups/report, Service files, and IP panels. */
+.side-panel-data-row .text-xs {
+  font-size: 14px;
+}
+
+.side-panel-data-row>div>span {
+  font-size: 14px !important;
+}
+
+.care-plan-panel-data-row .text-xs,
+.care-plan-panel-data-row>div>span {
+  font-size: 13px !important;
+}
+
+.side-panel-data-row> :first-child,
+.service-panel-data-row> :first-child,
+.ip-mirror-row> :first-child {
+  text-align: center !important;
+}
+
+.service-panel-data-row .text-xs {
+  font-size: 13px;
+}
+
+/* IP Time-line mirror: Entry Type and Subject fit 15 characters; Notes expands. */
+.ip-mirror-header> :nth-child(2),
+.ip-mirror-row> :nth-child(2) {
+  width: 5.5rem !important;
+  flex: 0 0 5.5rem !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.ip-mirror-header> :nth-child(3),
+.ip-mirror-row> :nth-child(3) {
+  width: 6.5rem !important;
+  flex: 0 0 6.5rem !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.ip-mirror-header> :nth-child(4),
+.ip-mirror-row> :nth-child(4) {
+  width: auto !important;
+  flex: 1 1 0% !important;
+  min-width: 0;
+  text-align: left;
+}
+
+.ip-mirror-row> :nth-child(2) *,
+.ip-mirror-row> :nth-child(3) *,
+.ip-mirror-row> :nth-child(4) * {
+  display: block;
+  width: 100%;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+.ip-mirror-actions {
+  width: 7rem !important;
+  flex: 0 0 7rem !important;
+}
+
+.ip-mirror-row {
+  align-items: center;
+}
+
+.ip-mirror-row>* {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.ip-mirror-row> :first-child {
+  transform: translateX(4px);
+}
+
+.ip-mirror-row> :nth-child(2) {
+  padding-left: 6px !important;
+}
+
+.ip-mirror-header> :nth-child(2) {
+  transform: translateX(-4px);
+}
+
+/* Keep only middle-panel Actions header text centered. */
+.table-header-text> :last-child {
+  text-align: center !important;
+}
+
+.side-panel-actions-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+  padding-right: 26px !important;
+}
+
+/* Center only serial-number data in every table view. */
+.side-panel-data-row> :first-child,
+.service-panel-data-row> :first-child,
+.ip-mirror-row> :first-child {
+  text-align: center !important;
+  justify-content: center !important;
+}
+
+.ip-mirror-header>* {
+  text-align: center !important;
+}
+
+.side-panel-footer,
+.side-panel-footer .text-xs,
+.side-panel-footer .text-\[0\.68rem\],
+.side-panel-footer .text-\[0\.65rem\],
+.side-panel-footer select,
+.side-panel-footer option,
+.side-panel-footer button {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.side-panel-footer {
+  background: var(--color-primary-muted) !important;
+}
+
+.side-panel-footer * {
+  font-weight: 400 !important;
+}
+
+.side-panel-footer select {
+  border-radius: 0 !important;
+}
+
+/* Square outer shells for the OP Desk left/right drawers. */
+.opdesk-drawer-shell> :first-child {
+  border-radius: 0 !important;
+}
+
+/* Modal containers are direct children of their full-screen backdrops. Keep
+   inner form controls and cards unchanged while squaring the popup itself. */
+.fixed.inset-0>.rounded-lg,
+.fixed.inset-0>.rounded-xl,
+.fixed.inset-0>.rounded-2xl {
+  border-radius: 0 !important;
+}
+
+/* Data values in the Previous Information grid. */
+.previous-info-data-row .text-xs {
+  font-size: 13px;
+}
+
+/* Shared table headers across Prescription, middle panel, and Previous Info. */
+.table-header-text,
+.table-header-text * {
+  font-size: 12px !important;
+  letter-spacing: 1px !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.care-plan-horizontal-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-text-muted) var(--color-surface-alt);
+}
+
+.care-plan-horizontal-scroll::-webkit-scrollbar {
+  height: 14px;
+}
+
+.care-plan-horizontal-scroll::-webkit-scrollbar-track {
+  background: var(--color-surface-alt);
+}
+
+.care-plan-horizontal-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border: 3px solid var(--color-surface-alt);
+  border-radius: 7px;
+}
+
+.care-plan-react-data-table,
+.care-plan-react-data-table .rdt_wrapper,
+.care-plan-react-data-table .rdt_table,
+.previous-info-react-data-table,
+.previous-info-react-data-table .rdt_wrapper,
+.previous-info-react-data-table .rdt_table {
+  height: 100% !important;
+  min-height: 100% !important;
+  background: var(--color-surface);
+}
+
+.care-plan-react-data-table,
+.previous-info-react-data-table {
+  box-sizing: border-box;
+  overflow-x: auto !important;
+}
+
+.care-plan-react-data-table::-webkit-scrollbar:horizontal,
+.previous-info-react-data-table::-webkit-scrollbar:horizontal {
+  height: 0;
+}
+
+/* Previous Information keeps its header fixed and scrolls large row sets
+   vertically inside the available panel height. */
+.previous-info-react-data-table .rdt_TableBody {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  scrollbar-width: auto;
+  scrollbar-color: var(--color-text-muted) var(--color-surface-alt);
+}
+
+.previous-info-react-data-table .rdt_TableBody::-webkit-scrollbar {
+  width: 10px;
+}
+
+.previous-info-react-data-table .rdt_TableBody::-webkit-scrollbar-track {
+  background: var(--color-surface-alt);
+}
+
+.previous-info-react-data-table .rdt_TableBody::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border: 2px solid var(--color-surface-alt);
+  border-radius: 0;
+}
 
 /* ─── Utility helpers (complement Tailwind) ───────────────────────────────── */
 .card {
@@ -119,8 +620,17 @@ body {
   cursor: pointer;
   border: none;
 }
-.btn-primary:hover  { background: var(--color-primary-light); box-shadow: var(--shadow-md); transform: translateY(-1px); }
-.btn-primary:active { background: var(--color-primary-dark);  transform: translateY(0); }
+
+.btn-primary:hover {
+  background: var(--color-primary-light);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  background: var(--color-primary-dark);
+  transform: translateY(0);
+}
 
 .btn-ghost {
   background: transparent;
@@ -132,7 +642,10 @@ body {
   transition: all var(--transition-fast);
   cursor: pointer;
 }
-.btn-ghost:hover { background: var(--color-primary-muted); }
+
+.btn-ghost:hover {
+  background: var(--color-primary-muted);
+}
 
 /* Input base */
 .input-base {
@@ -140,23 +653,22 @@ body {
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
-  font-size: .9rem;
+  font-size: 2rem;
   color: var(--color-text-base);
   background: var(--color-surface);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
   width: 100%;
   outline: none;
 }
+
 .input-base:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(15,108,189,.15);
+  box-shadow: 0 0 0 3px rgba(15, 108, 189, .15);
 }
-.input-base::placeholder { color: var(--color-text-subtle); }
 
-/* Tab colours */
-.tab-drugs    { --tab-color: var(--color-drugs);    --tab-bg: var(--color-drugs-light); }
-.tab-lab      { --tab-color: var(--color-lab);      --tab-bg: var(--color-lab-light); }
-.tab-services { --tab-color: var(--color-services); --tab-bg: var(--color-services-light); }
+.input-base::placeholder {
+  color: var(--color-text-subtle);
+}
 
 /* Badge */
 .badge {
@@ -165,7 +677,7 @@ body {
   gap: var(--space-1);
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);
-  font-size: .72rem;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: .03em;
   text-transform: uppercase;
@@ -173,18 +685,27 @@ body {
 
 /* Fade-in animation */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.animate-fade-up { animation: fadeUp var(--transition-slow) both; }
 
-
+.animate-fade-up {
+  animation: fadeUp var(--transition-slow) both;
+}
 
 @keyframes fade-in {
   from {
     opacity: 0;
     transform: translateY(-10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -196,6 +717,7 @@ body {
     transform: translateX(100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -209,3 +731,23 @@ body {
 .animate-slide-in {
   animation: slide-in 0.3s ease-out;
 }
+
+/* OP/IP patient-list modals use a flat, icon-free visual language. */
+.list-modal-flat,
+.list-modal-flat * {
+  border-radius: 0 !important;
+}
+
+.list-modal-flat svg {
+  display: none !important;
+}
+
+.list-modal-flat svg.search-field-icon,
+.list-modal-flat svg.visit-navigation-icon {
+  display: block !important;
+}
+
+/* ##f7cbca - light red
+#5d6b6b - green
+#f1f7f7 - light gray
+d6e5e5 - slightly darker gray */

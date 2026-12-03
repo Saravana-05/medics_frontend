@@ -1,8 +1,12 @@
 // routes/Router.jsx
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
+import CreateHospital from "../pages/Home/CreateHospital";
 import OPDeskScreen from "../pages/OPDeskScreen";
 import FrontOfficeDeskScreen from "../pages/FrontOfficeDeskScreen";
+import PlatformDeskScreen from "../pages/PlatformDeskScreen";
+import OPAppointmentsScreen from "../pages/OPAppointmentsScreen/OPAppointmentsScreen";
+import MainMenu2 from "../pages/MainMenu2/MainMenu2";
 
 // Protected Route Component
 function ProtectedRoute({ children, user, requiredRole }) {
@@ -15,30 +19,60 @@ function ProtectedRoute({ children, user, requiredRole }) {
   return children;
 }
 
-export const ROUTES = {
+const ROUTES = {
   HOME: "/",
+  REGISTER: "/register",
   OP_DESK: "/opdesk",
   FRONT_DESK: "/frontdesk",
+  PLATFORM_DESK: "/platformdesk",
+  OP_APPOINTMENTS: "/op-appointments",
+  MAIN_MENU_2: "/main-menu-2",
 };
 
 export default function AppRouter({ user, onLogin, onLogout }) {
   return (
-    <BrowserRouter basename="/medics/">
+    <BrowserRouter basename="/">
       <Routes>
-        {/* Login Route - Home */}
-        <Route 
-          path={ROUTES.HOME} 
-          element={<LoginPage onLogin={onLogin} />} 
+        {/* Login Route - Home. The very first page anyone sees. */}
+        <Route
+          path={ROUTES.HOME}
+          element={<LoginPage onLogin={onLogin} />}
         />
-        
+
+        {/* Main menu — where a doctor lands right after login; OP Desk and
+            everything else is reached from its top nav / shortcut rail. */}
+        <Route
+          path={ROUTES.MAIN_MENU_2}
+          element={
+            <ProtectedRoute user={user} requiredRole="doctor">
+              <MainMenu2 onLogout={onLogout} />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Create New Hospital ("new book") Route */}
+        <Route
+          path={ROUTES.REGISTER}
+          element={<CreateHospital />}
+        />
+
         {/* OP Desk Route - Protected for doctors */}
-        <Route 
-          path={ROUTES.OP_DESK} 
+        <Route
+          path={ROUTES.OP_APPOINTMENTS}
+          element={
+            <ProtectedRoute user={user} requiredRole="doctor">
+              <OPAppointmentsScreen />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path={ROUTES.OP_DESK}
           element={
             <ProtectedRoute user={user} requiredRole="doctor">
               <OPDeskScreen user={user} onLogout={onLogout} />
             </ProtectedRoute>
-          } 
+          }
         />
         
         {/* Front Office Desk Route - Protected for office staff */}
@@ -47,6 +81,16 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           element={
             <ProtectedRoute user={user} requiredRole="office">
               <FrontOfficeDeskScreen user={user} onLogout={onLogout} />
+            </ProtectedRoute>
+          } 
+        />
+        
+        {/* Platform Desk Route - Protected for platform admin */}
+        <Route 
+          path={ROUTES.PLATFORM_DESK} 
+          element={
+            <ProtectedRoute user={user} requiredRole="platform">
+              <PlatformDeskScreen user={user} onLogout={onLogout} />
             </ProtectedRoute>
           } 
         />

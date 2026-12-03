@@ -1,74 +1,225 @@
 import { useState } from "react";
-import { ParkingCircle, Save, FileText as FileIcon, Calendar, CalendarDays } from "lucide-react";
+import OPListModal from "../../../modal/Oplistmodal";
+import AllPatientsModal from "../../../modal/AllPatientsModal";
+import IPListModal from "../../../modal/IPListModal";
+import FollowUpField from "./FollowUpField";
+import ServiceFeeField from "./ServiceFeeField";
+import OPTimeField from "./OPTimeField";
 
-export default function TopBarSection({ patient, onPark, onFinalize }) {
+const ShortcutLetter = ({ children }) => (
+  <span style={{ textDecorationLine: "underline", textDecorationThickness: "1px", textUnderlineOffset: "2px" }}>
+    {children}
+  </span>
+);
+
+const REFERRAL_DOCTORS = [
+  "Dr. Anil Sharma",
+  "Dr. Priya Nair",
+  "Dr. Ravi Menon",
+  "Dr. Sneha Iyer",
+  "Dr. Kiran Rao",
+];
+
+export default function TopBarSection({ patient, patients, drugs, services, onPatientDetailsChange, onPark, onFinalize, onIPList, onSelectPatient, tabsRowRef }) {
   const p = patient;
-  const [followUpDate, setFollowUpDate] = useState("");
+  const [feesByVisit, setFeesByVisit] = useState({});
+  const visitKey = JSON.stringify([p?.id ?? p?.patientId, p?.docNo, p?.docDate]);
+  const priority = (p?.priority || p?.appointment?.priority || "Normal").toLowerCase();
+  const billing = (p?.billing || (p?.todaysVisit?.fee === "Cash" ? "Self" : p?.todaysVisit?.fee) || "Self").toLowerCase();
+  const fieldStyle = {
+    borderRadius: 0,
+    background: "var(--color-surface)",
+    borderColor: "var(--color-border)",
+    color: "var(--color-text-base)",
+  };
+  const [showOPList, setShowOPList] = useState(false);
+  const [showAllPatients, setShowAllPatients] = useState(false);
+  const [showIPList, setShowIPList] = useState(false);
+  const [, setActiveTab] = useState(null);
+  const [hoveredTab, setHoveredTab] = useState(null);
+
+  const tabStyle = (tab, background, hoverBackground = background) => {
+    const isHovered = hoveredTab === tab;
+    const visibleBackground = isHovered ? hoverBackground : background;
+    return {
+      borderRadius: 0,
+      background: visibleBackground,
+      color: "white",
+      textShadow: "0 1px 2px rgba(0,0,0,0.4)",
+      border: "none",
+      outline: `1px solid ${isHovered ? visibleBackground : "transparent"}`,
+      outlineOffset: "2px",
+    };
+  };
 
   return (
-    <div className="h-full p-2 flex flex-col" style={{ background: "var(--color-surface-alt)" }}>
-      
-      {/* Doc No and Doc Date - One Row (Left and Right) */}
-      <div className="flex items-center gap-2 mb-3">
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-md flex-1" style={{ background: "var(--color-surface)" }}>
-          <FileIcon size={12} style={{ color: "var(--color-primary)" }} />
-          <div>
-            <div className="text-[0.55rem] font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>Doc No</div>
-            <div className="text-xs font-semibold" style={{ color: "var(--color-text-base)" }}>{p.docNo || "OP: 3902"}</div>
+    <>
+      {/* The right accent bar used to live here, but that put it INSIDE this
+          section's border — it's now rendered by PatientInfoBar.jsx as a
+          sibling outside the box, matching the left accent bar's positioning. */}
+      <div
+        className="h-full p-1.5 flex flex-col"
+        style={{
+          background: "var(--color-surface-alt)",
+        }}
+      >
+          <div className="flex flex-col gap-0">
+
+            {/* ── BUTTONS: all in one row, equal size (Park) & equal spacing ── */}
+            <div className="grid grid-cols-5 gap-1.5 mb-2">
+              <button
+                data-page-shortcut="o"
+                aria-label="OP List (Alt+O)"
+                onClick={() => {
+                  setActiveTab("op-list");
+                  setShowOPList(true);
+                }}
+                className="min-w-0 h-[42px] flex items-center justify-center text-center leading-tight px-1 py-1 text-[0.7rem] font-bold transition-all shadow-sm hover:shadow-md"
+                style={tabStyle("op-list", "var(--color-primary)", "var(--color-primary-light)")}
+                onMouseEnter={() => setHoveredTab("op-list")}
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                <span><ShortcutLetter>O</ShortcutLetter>P List</span>
+              </button>
+              <button
+                data-page-shortcut="i"
+                aria-label="IP List (Alt+I)"
+                onClick={() => {
+                  setActiveTab("ip-list");
+                  setShowIPList(true);
+                  onIPList?.();
+                }}
+                className="min-w-0 h-[42px] flex items-center justify-center text-center leading-tight px-1 py-1 text-[0.7rem] font-bold transition-all shadow-sm hover:shadow-md"
+                style={tabStyle("ip-list", "var(--color-danger)", "#b91c1c")}
+                onMouseEnter={() => setHoveredTab("ip-list")}
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                <span><ShortcutLetter>I</ShortcutLetter>P List</span>
+              </button>
+              <button
+                data-page-shortcut="l"
+                aria-label="All Patients (Alt+L)"
+                onClick={() => {
+                  setActiveTab("all-patients");
+                  setShowAllPatients(true);
+                }}
+                className="min-w-0 h-[42px] flex items-center justify-center text-center leading-tight px-1 py-1 text-[0.7rem] font-bold transition-all shadow-sm hover:shadow-md"
+                style={tabStyle("all-patients", "#656D78")}
+                onMouseEnter={() => setHoveredTab("all-patients")}
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                <span>Al<ShortcutLetter>l</ShortcutLetter> Patients</span>
+              </button>
+              <button
+                data-page-shortcut="d"
+                aria-label="Hold (Alt+D)"
+                onClick={() => {
+                  setActiveTab("park");
+                  onPark?.();
+                }}
+                className="min-w-0 h-[42px] flex items-center justify-center text-center leading-tight px-1 py-1 text-[0.7rem] font-semibold transition-all shadow-sm hover:shadow-md"
+                style={tabStyle("park", "#fbbf24", "var(--color-warning)")}
+                onMouseEnter={() => setHoveredTab("park")}
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                <span>Hol<ShortcutLetter>d</ShortcutLetter></span>
+              </button>
+              <button
+                data-page-shortcut="z"
+                aria-label="Finalize (Alt+Z)"
+                onClick={() => {
+                  setActiveTab("finalize");
+                  onFinalize?.();
+                }}
+                className="min-w-0 h-[42px] flex items-center justify-center text-center leading-tight px-1 py-1 text-[0.7rem] font-bold transition-all shadow-sm hover:shadow-md"
+                style={tabStyle("finalize", "#16a34a", "#15803d")}
+                onMouseEnter={() => setHoveredTab("finalize")}
+                onMouseLeave={() => setHoveredTab(null)}
+              >
+                <span>Finali<ShortcutLetter>z</ShortcutLetter>e</span>
+              </button>
+            </div>
+
+            {/* Separate the actions from the visit details. */}
+            <hr className="mt-0 mb-1.5" style={{ borderColor: "var(--color-border)", borderTopWidth: "1px", borderStyle: "solid" }} />
+
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2" style={{ color: "var(--color-text-base)" }}>
+              <div className="flex min-w-0 flex-col justify-between gap-1">
+                <label className="grid grid-cols-[48px_minmax(0,1fr)] h-7 items-center text-xs">
+                  <span style={{ color: "var(--color-text-muted)" }}>Priority</span>
+                  <select aria-label="Priority" value={priority === "urgent" ? "emergency" : priority}
+                    onChange={event => onPatientDetailsChange?.({ priority: event.target.value })}
+                    className="h-7 w-full min-w-0 border-0 px-1 text-xs" style={{ ...fieldStyle, background: "transparent" }}>
+                    <option value="important">Important</option><option value="normal">Normal</option><option value="emergency">Emergency</option>
+                  </select>
+                </label>
+                <label className="grid grid-cols-[48px_minmax(0,1fr)] h-7 items-center text-xs">
+                  <span style={{ color: "var(--color-text-muted)" }}>Billing</span>
+                  <select aria-label="Billing" value={["self", "insurance", "corporate"].includes(billing) ? billing : "self"}
+                    onChange={event => onPatientDetailsChange?.({ billing: event.target.value })}
+                    className="h-7 w-full min-w-0 border-0 px-1 text-xs" style={{ ...fieldStyle, background: "transparent" }}>
+                    <option value="self">Self</option><option value="insurance">Insurance</option><option value="corporate">Corporate</option>
+                  </select>
+                </label>
+                <OPTimeField patient={p} fieldStyle={fieldStyle} />
+                <ServiceFeeField key={visitKey} services={services} fieldStyle={fieldStyle} />
+                <label className="grid grid-cols-[48px_minmax(0,1fr)] min-w-0 items-center text-xs">
+                  <span style={{ color: "var(--color-text-muted)" }}>Fee</span>
+                  <input type="number" min="0" step="0.01" aria-label="Fee"
+                    value={feesByVisit[visitKey] ?? p?.feeAmount ?? ""}
+                    onChange={event => setFeesByVisit(previous => ({ ...previous, [visitKey]: event.target.value }))}
+                    className="h-[34px] w-full min-w-0 border px-2 text-xs tabular-nums focus:outline-2 focus:outline-offset-1" style={fieldStyle} />
+                </label>
+              </div>
+              <div className="flex min-w-0 flex-col justify-between gap-1.5">
+                <div className="flex min-h-[34px] min-w-0 items-center justify-between gap-1 border px-2 py-1 text-xs shadow-sm" style={fieldStyle}>
+                  <span className="shrink-0" style={{ color: "var(--color-text-muted)" }}>Doc.No</span>
+                  <span className="break-words text-right font-semibold tabular-nums">{p?.docNo?.replace(/\s*:\s*/g, " ") || ""}</span>
+                </div>
+                <div className="flex min-h-[34px] min-w-0 items-center justify-between gap-1 border px-2 py-1 text-xs shadow-sm" style={fieldStyle}>
+                  <span className="shrink-0" style={{ color: "var(--color-text-muted)" }}>Doc.Date</span>
+                  <span className="text-right font-semibold tabular-nums">{p?.docDate || ""}</span>
+                </div>
+                <label className="flex h-[34px] min-w-0 items-center border px-2 text-xs shadow-sm" style={fieldStyle}>
+                  <span className="shrink-0 text-[10px]" style={{ color: "var(--color-text-muted)" }}>Referral To</span>
+                  <select aria-label="Refer To" value={p?.referTo || ""}
+                    onChange={event => onPatientDetailsChange?.({ referTo: event.target.value })}
+                    className="h-full min-w-0 flex-1 border-0 pl-1 text-xs font-semibold" style={fieldStyle}>
+                    <option value="">Select doctor</option>
+                    {[...new Set(["Dr. Lalitha", ...REFERRAL_DOCTORS, p?.referTo].filter(Boolean))].map(doc => <option key={doc} value={doc}>{doc}</option>)}
+                  </select>
+                </label>
+                <FollowUpField key={visitKey} drugs={drugs} fieldStyle={fieldStyle} />
+              </div>
+            </div>
+
           </div>
         </div>
-        
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-md flex-1" style={{ background: "var(--color-surface)" }}>
-          <Calendar size={12} style={{ color: "var(--color-primary)" }} />
-          <div>
-            <div className="text-[0.55rem] font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>Doc Date</div>
-            <div className="text-xs font-semibold" style={{ color: "var(--color-text-base)" }}>{p.docDate || "03/02/2024"}</div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Follow-up Date with Label */}
-      <div className="mb-3">
-        <div className="text-[0.6rem] font-bold uppercase mb-1" style={{ color: "var(--color-text-muted)" }}>Follow-up Date</div>
-        <div className="relative">
-          <CalendarDays size={14} className="absolute left-2.5 top-1/2 transform -translate-y-1/2" style={{ color: "var(--color-text-muted)" }} />
-          <input
-            type="date"
-            value={followUpDate}
-            onChange={(e) => setFollowUpDate(e.target.value)}
-            className="w-full pl-8 pr-2 py-2 rounded-md text-sm border outline-none"
-            style={{
-              background: "var(--color-surface)",
-              borderColor: "var(--color-border)",
-              color: "var(--color-text-base)"
-            }}
-          />
-        </div>
-      </div>
-      
-      {/* Buttons */}
-      <div className="flex gap-2 mt-auto">
-        <button
-          onClick={onPark}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[0.65rem] font-semibold transition-all hover:shadow-sm"
-          style={{ background: "var(--color-lab-light)", color: "var(--color-lab)" }}
-          onMouseEnter={e => e.currentTarget.style.background = "#fde68a"}
-          onMouseLeave={e => e.currentTarget.style.background = "var(--color-lab-light)"}
-        >
-          <ParkingCircle size={12} />
-          Park
-        </button>
-        <button
-          onClick={onFinalize}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[0.65rem] font-bold transition-all shadow-sm"
-          style={{ background: "var(--color-primary)", color: "white" }}
-          onMouseEnter={e => e.currentTarget.style.background = "var(--color-primary-light)"}
-          onMouseLeave={e => e.currentTarget.style.background = "var(--color-primary)"}
-        >
-          <Save size={12} />
-          Finalize
-        </button>
-      </div>
-    </div>
+
+      {showAllPatients && <AllPatientsModal patients={patients} verticalAnchorRef={tabsRowRef} onClose={() => setShowAllPatients(false)} onSelectPatient={onSelectPatient} />}
+      {/* ── OP List Modal ── */}
+      {showOPList && (
+        <OPListModal
+          patients={patients}
+          verticalAnchorRef={tabsRowRef}
+          onClose={() => setShowOPList(false)}
+          onSelectPatient={(row) => {
+            onSelectPatient && onSelectPatient(row);
+            setShowOPList(false);
+          }}
+          doctor={p?.doctor || "Dr. Chandra Sekar"}
+          date={p?.docDate || "03/02/2024"}
+          time={p?.time || "10:00"}
+        />
+      )}
+      {showIPList && (
+        <IPListModal
+          patients={patients}
+          verticalAnchorRef={tabsRowRef}
+          onClose={() => setShowIPList(false)}
+          onSelectPatient={onSelectPatient}
+        />
+      )}
+    </>
   );
 }
