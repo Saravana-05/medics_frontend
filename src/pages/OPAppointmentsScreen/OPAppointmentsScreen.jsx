@@ -501,7 +501,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     <div className={`opa-appointment-flow ${showPatientFlow ? "with-previous" : ""}`}>
       <section className="opa-booking-card">
         <div className="opa-booking-head">
-          <h2>Booking</h2>
+          <h2>booking</h2>
           <div className="opa-booking-actions">
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode === "new"}>New</button>
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
