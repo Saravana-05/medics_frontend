@@ -79,6 +79,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [activeTab, setActiveTab] = useState("drugs");
   const [leftPanel, setLeftPanel] = useState(null);
+  const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
   const [rightPanel, setRightPanel] = useState(null);
   const [highlightedTab, setHighlightedTab] = useState(null);
   const [leftHighlightedTab, setLeftHighlightedTab] = useState(null);
@@ -316,11 +317,24 @@ export default function OPDeskScreen({ user, onLogout }) {
           internally, so the main workspace below always keeps usable space. */}
       <div className="flex-shrink-0 flex items-stretch gap-[5px] max-h-screen overflow-y-auto md:max-h-none lg:h-[240px] lg:min-h-[240px] lg:max-h-[240px] lg:overflow-visible">
         <div className="flex-shrink-0 flex mb-[8px]">
-          <LeftSidebar activePanel={leftPanel} onPanelChange={setLeftPanel} patient={selectedPatient} onHoverChange={setLeftHighlightedTab} visitPeriods={visitPeriods} previousVisits={allVisits} onVisitPeriodsRun={setVisitPeriods} />
+          <LeftSidebar
+            activePanel={leftPanel}
+            onPanelChange={panel => {
+              if (panel === "patientFamily") setPatientDropdownOpen(false);
+              setLeftPanel(panel);
+            }}
+            patient={selectedPatient}
+            onHoverChange={setLeftHighlightedTab}
+            visitPeriods={visitPeriods}
+            previousVisits={allVisits}
+            onVisitPeriodsRun={setVisitPeriods}
+          />
         </div>
 
         <div className="flex-1 flex">
           <PatientInfoBar
+            patientDropdownOpen={patientDropdownOpen}
+            onPatientDropdownOpenChange={setPatientDropdownOpen}
             services={services}
             onPatientDetailsChange={changes => {
               if (!selectedPatient) return;
