@@ -11,13 +11,13 @@ import Roles from "./Roles";
 import Reports from "./Reports";
 import Settings from "./Settings";
 
-export default function Body({ activeMenu, hospitalId }) {
+export default function Body({ activeMenu }) {
   return (
     <div className="flex-1 overflow-y-auto" style={{ background: "var(--color-surface-alt)" }}>
       {activeMenu === "clinic" && <Clinic />}
       {activeMenu === "clinicBranches" && <ClinicBranches />}
       {activeMenu === "departments" && <Departments />}
-      {activeMenu === "staff" && <Staff hospitalId={hospitalId} />}
+      {activeMenu === "staff" && <Staff />}
       {activeMenu === "doctors" && <Doctors />}
       {activeMenu === "nurses" && <Nurses />}
       {activeMenu === "patients" && <Patients />}

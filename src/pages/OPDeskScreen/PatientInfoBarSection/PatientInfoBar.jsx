@@ -26,8 +26,6 @@ export default function PatientInfoBar({
   onPatientDetailsChange,
   drugs,
   patients,
-  patientDropdownOpen: open,
-  onPatientDropdownOpenChange: setOpen,
   selectedPatient,
   onSelectPatient,
   onAddPatient,
@@ -40,6 +38,7 @@ export default function PatientInfoBar({
   activeTab, // which prescription tab is active — swaps Vital Signs for IP Admission Info on "iptime"
   tabsRowRef, // ref to the Prescription Tabs row — Appointments dropdown caps its open height there
 }) {
+  const [open, setOpen] = useState(false);
   const [opList, setOpList] = useState(false);
   const [appointmentTitle, setAppointmentTitle] = useState("By Appointment");
   const p = selectedPatient || {};
