@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Building2, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
+import { useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Building2, Calendar, Hash, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
 import { registerHospital } from "../../services/hospitalRegistry";
+import { createBook } from "../../services/bookService";
 
 const FIELD_CLASS = "w-full pl-9 pr-3 py-2.5 rounded-lg text-sm outline-none border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-300 transition-colors";
 
@@ -14,30 +15,49 @@ function Field({ icon: Icon, ...props }) {
   );
 }
 
-// "Create New Hospital" — the "new book" onboarding form. Captures the
-// hospital's identity plus one admin login; on success that admin account
-// logs in exactly like the built-in demo doctor account and lands on OP Desk.
 export default function CreateHospital() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const showRegistrationFields = searchParams.get("mode") === "registration";
   const [form, setForm] = useState({ hospitalName: "", address: "", phone: "", adminName: "", username: "", password: "", confirmPassword: "" });
+  const [financialYear, setFinancialYear] = useState("");
+  const [shortCode, setShortCode] = useState("");
   const [error, setError] = useState("");
+  const [createdBookCode, setCreatedBookCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submitInProgress = useRef(false);
 
   const setField = key => e => setForm(prev => ({ ...prev, [key]: e.target.value }));
-
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
+    if (submitInProgress.current || (!showRegistrationFields && createdBookCode)) return;
     setError("");
-    if (form.password !== form.confirmPassword) { setError("Passwords do not match."); return; }
-    if (form.password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    if (showRegistrationFields) {
+      if (form.password !== form.confirmPassword) { setError("Passwords do not match."); return; }
+      if (form.password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    } else if (![financialYear, form.hospitalName, shortCode].every(value => value.trim())) {
+      setError("Fill in Financial Year, Hospital / Company Name, and Short Code.");
+      return;
+    }
 
+    submitInProgress.current = true;
     setSubmitting(true);
-    setTimeout(() => {
-      const result = registerHospital(form);
+    try {
+      if (showRegistrationFields) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const result = registerHospital(form);
+        if (!result.ok) { setError(result.error); return; }
+        navigate("/", { state: { registeredUsername: form.username } });
+      } else {
+        const result = await createBook({ financialYear, hospitalName: form.hospitalName, shortCode });
+        setCreatedBookCode(result.book_code);
+      }
+    } catch (submitError) {
+      setError(submitError.message);
+    } finally {
+      submitInProgress.current = false;
       setSubmitting(false);
-      if (!result.ok) { setError(result.error); return; }
-      navigate("/", { state: { registeredUsername: form.username } });
-    }, 500);
+    }
   };
 
   return (
@@ -58,51 +78,73 @@ export default function CreateHospital() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 mt-6">
+          <form onSubmit={handleSubmit} onChange={() => setCreatedBookCode("")} aria-busy={submitting} className="flex flex-col gap-3.5 mt-6">
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1 block">Hospital Name *</label>
-              <Field icon={Building2} type="text" placeholder="e.g. Sunrise Multi-Specialty Hospital" value={form.hospitalName} onChange={setField("hospitalName")} required />
+              <label htmlFor="hospital-name" className="text-xs font-semibold text-slate-600 mb-1 block">{showRegistrationFields ? "Hospital Name" : "Hospital / Company Name"} *</label>
+              <Field id="hospital-name" icon={Building2} type="text" placeholder={showRegistrationFields ? "e.g. Sunrise Multi-Specialty Hospital" : "e.g. ABC Hospital"} value={form.hospitalName} onChange={setField("hospitalName")} disabled={!showRegistrationFields && submitting} required />
             </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1 block">Address</label>
-              <Field icon={MapPin} type="text" placeholder="City, State" value={form.address} onChange={setField("address")} />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1 block">Phone</label>
-              <Field icon={Phone} type="tel" placeholder="10-digit phone number" value={form.phone} onChange={setField("phone")} />
-            </div>
-
-            <div className="border-t border-slate-100 pt-3.5 mt-1">
-              <p className="text-xs font-bold text-slate-700 mb-3">Admin Login</p>
-
-              <div className="flex flex-col gap-3.5">
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Admin Name *</label>
-                  <Field icon={UserRound} type="text" placeholder="Full name" value={form.adminName} onChange={setField("adminName")} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Username *</label>
-                  <Field icon={UserRound} type="text" placeholder="Login username or email" value={form.username} onChange={setField("username")} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Password *</label>
-                  <Field icon={Lock} type="password" placeholder="At least 6 characters" value={form.password} onChange={setField("password")} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Confirm Password *</label>
-                  <Field icon={Lock} type="password" placeholder="Re-enter password" value={form.confirmPassword} onChange={setField("confirmPassword")} required />
-                </div>
+            {!showRegistrationFields && (
+              <div>
+                <label htmlFor="financial-year" className="text-xs font-semibold text-slate-600 mb-1 block">Financial Year *</label>
+                <Field id="financial-year" icon={Calendar} type="text" placeholder="e.g. 2025-2026" value={financialYear} onChange={(event) => setFinancialYear(event.target.value)} disabled={submitting} required />
               </div>
-            </div>
+            )}
 
-            {error && <p className="text-xs font-medium text-red-500 -mt-1">{error}</p>}
+            {!showRegistrationFields && (
+              <div>
+                <label htmlFor="short-code" className="text-xs font-semibold text-slate-600 mb-1 block">Short Code *</label>
+                <Field id="short-code" icon={Hash} type="text" inputMode="numeric" pattern="[0-9]+" placeholder="e.g. 002" value={shortCode} onChange={(event) => setShortCode(event.target.value)} disabled={submitting} required />
+              </div>
+            )}
 
-            <button type="submit" disabled={submitting}
+            {showRegistrationFields && (
+              <>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Address</label>
+                  <Field icon={MapPin} type="text" placeholder="City, State" value={form.address} onChange={setField("address")} />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 mb-1 block">Phone</label>
+                  <Field icon={Phone} type="tel" placeholder="10-digit phone number" value={form.phone} onChange={setField("phone")} />
+                </div>
+
+                <div className="border-t border-slate-100 pt-3.5 mt-1">
+                  <p className="text-xs font-bold text-slate-700 mb-3">Admin Login</p>
+
+                  <div className="flex flex-col gap-3.5">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 mb-1 block">Admin Name *</label>
+                      <Field icon={UserRound} type="text" placeholder="Full name" value={form.adminName} onChange={setField("adminName")} required />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 mb-1 block">Username *</label>
+                      <Field icon={UserRound} type="text" placeholder="Login username or email" value={form.username} onChange={setField("username")} required />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 mb-1 block">Password *</label>
+                      <Field icon={Lock} type="password" placeholder="At least 6 characters" value={form.password} onChange={setField("password")} required />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 mb-1 block">Confirm Password *</label>
+                      <Field icon={Lock} type="password" placeholder="Re-enter password" value={form.confirmPassword} onChange={setField("confirmPassword")} required />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {error && <p role="alert" className="whitespace-pre-line text-xs font-medium text-red-500 -mt-1">{error}</p>}
+            {!showRegistrationFields && createdBookCode && (
+              <p role="status" className="text-xs font-medium text-green-700 -mt-1">
+                Book created successfully. Book Code: <strong>{createdBookCode}</strong>
+              </p>
+            )}
+
+            <button type="submit" disabled={submitting || (!showRegistrationFields && Boolean(createdBookCode))}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white mt-1 transition-all"
               style={{ background: "linear-gradient(135deg, #2563eb, #0ea5e9)", opacity: submitting ? 0.7 : 1 }}>
-              {submitting ? "Creating…" : "Create Hospital & Continue"}
+              {submitting ? "Creating…" : showRegistrationFields ? "Create Hospital & Continue" : "Submit"}
             </button>
 
             <p className="text-center text-xs text-slate-400 mt-1">
