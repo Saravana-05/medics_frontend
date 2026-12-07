@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, X, Check } from "lucide-react";
 const FAMILY_HISTORY = [
-  { relation: "Grandparent", side: "Paternal", role: "Grandfather", name: "Mr. Raman", age: "72", condition: "Cancer" },
-  { relation: "Grandparent", side: "Paternal", role: "Grandmother", name: "Mrs. Lakshmi", age: "68", condition: "High BP" },
-  { relation: "Grandparent", side: "Maternal", role: "Grandfather", name: "", age: "", condition: "" },
-  { relation: "Grandparent", side: "Maternal", role: "Grandmother", name: "", age: "", condition: "" },
+  { relation: "Grandparents", side: "Paternal", role: "Grandfather", name: "Mr. Raman", age: "72", condition: "Cancer" },
+  { relation: "Grandparents", side: "Paternal", role: "Grandmother", name: "Mrs. Lakshmi", age: "68", condition: "High BP" },
+  { relation: "Grandparents", side: "Maternal", role: "Grandfather", name: "", age: "", condition: "" },
+  { relation: "Grandparents", side: "Maternal", role: "Grandmother", name: "", age: "", condition: "" },
   { relation: "Parents", role: "Father", name: "Mr. Krishnaswamy", age: "54", condition: "Diabetes" },
   { relation: "Parents", role: "Mother", name: "Mrs. Meenakshi", age: "50", condition: "Thyroid" },
   { relation: "Siblings", role: "Brother", name: "Mr. Kannan", age: "32", condition: "High BP" },
@@ -13,16 +13,16 @@ const FAMILY_HISTORY = [
   { relation: "Children", role: "Daughter", name: "Miss. Ananya", age: "7", condition: "Migraine" },
 ];
 
-const FAMILY_GROUPS = ["Grandparent", "Parents", "Siblings", "Children"];
+const FAMILY_GROUPS = ["Grandparents", "Parents", "Siblings", "Children"];
 const GROUP_ROLES = {
-  "Grandparent": ["Grandfather", "Grandmother"],
+  "Grandparents": ["Grandfather", "Grandmother"],
   Parents: ["Father", "Mother"],
   Siblings: ["Brother", "Sister"],
   Children: ["Son", "Daughter"],
 };
 
 
-const GRANDPARENT_SIDES = ["Paternal", "Maternal"];
+const Grandparents_SIDES = ["Paternal", "Maternal"];
 const HISTORY_FIELDS = [
   { field: "hereditaryDisorder", label: "Hereditary Disorder" },
   { field: "drugAllergy", label: "Drug Allergy" },
@@ -70,7 +70,7 @@ function normalizeMember(member) {
 }
 
 function compareEntries({ member: left }, { member: right }) {
-  return GRANDPARENT_SIDES.indexOf(left.side) - GRANDPARENT_SIDES.indexOf(right.side)
+  return Grandparents_SIDES.indexOf(left.side) - Grandparents_SIDES.indexOf(right.side)
     || GROUP_ROLES[left.relation].indexOf(left.role) - GROUP_ROLES[right.relation].indexOf(right.role);
 }
 
@@ -124,12 +124,12 @@ function MemberFields({ draft, onChange, deriveBirthYear }) {
 
 const RELATIONSHIP_GROUPS = FAMILY_GROUPS.map((group) => ({
   group,
-  options: (group === "Grandparent" ? GRANDPARENT_SIDES : [undefined]).flatMap((side) =>
+  options: (group === "Grandparents" ? Grandparents_SIDES : [undefined]).flatMap((side) =>
     GROUP_ROLES[group].map((role) => ({
       value: side ? `${side}-${role}` : role,
       label: side ? `${role} (${side})` : role,
       member: blankMember(group, role, side),
-      singleInstance: group === "Grandparent" || group === "Parents",
+      singleInstance: group === "Grandparents" || group === "Parents",
     }))),
 }));
 const RELATIONSHIPS = RELATIONSHIP_GROUPS.flatMap(({ options }) => options);
@@ -163,16 +163,21 @@ function getNameWarning(name, relationship) {
     : `The title in Name does not match ${relationship.label}. Check the selected relationship.`;
 }
 
-function FamilyHistoryDialog({ items, memberIndex, allowRename, onSave, onCancel }) {
+function FamilyHistoryDialog({ items, memberIndex, memberSections, onSave, onCancel }) {
   const isAdding = memberIndex === undefined;
-  const canEditName = isAdding || allowRename;
+  const canSelectMember = Boolean(memberSections);
+  const canEditName = isAdding || canSelectMember;
   const original = items[memberIndex];
   const dialogRef = useRef(null);
   const nameWarningId = useId();
   const [draft, setDraft] = useState(() => original ?? {});
   const [selection, setSelection] = useState(() =>
-    RELATIONSHIPS.find(({ member }) => original && matchesRelationship(original, member))?.value ?? "");
-  const selectedRelationship = RELATIONSHIPS.find(({ value }) => value === selection);
+    canSelectMember ? String(memberIndex)
+      : RELATIONSHIPS.find(({ member }) => original && matchesRelationship(original, member))?.value ?? "");
+  const selectedMemberIndex = canSelectMember ? Number(selection) : memberIndex;
+  const selectedRelationship = canSelectMember
+    ? RELATIONSHIPS.find(({ member }) => matchesRelationship(items[selectedMemberIndex], member))
+    : RELATIONSHIPS.find(({ value }) => value === selection);
   const nameWarning = getNameWarning(draft.name, selectedRelationship);
   const isOccupied = (option) => option.singleInstance && items.some((member, index) =>
     index !== memberIndex && matchesRelationship(member, option.member) && hasMemberDetails(member));
@@ -185,10 +190,21 @@ function FamilyHistoryDialog({ items, memberIndex, allowRename, onSave, onCancel
 
   const updateDraft = (fields) => setDraft((current) => ({ ...current, ...fields }));
 
+  const changeSelection = (event) => {
+    const { value } = event.target;
+    setSelection(value);
+    if (canSelectMember) setDraft(items[Number(value)]);
+  };
+
   const submit = (event) => {
     event.preventDefault();
     const name = canEditName ? (draft.name ?? "").trim() : original.name;
-    if ((canEditName && !name) || nameWarning || !selectedRelationship || isOccupied(selectedRelationship)) return;
+    if ((canEditName && !name) || nameWarning) return;
+    if (canSelectMember) {
+      onSave({ index: selectedMemberIndex, slotIndex: -1, member: { ...draft, name } });
+      return;
+    }
+    if (!selectedRelationship || isOccupied(selectedRelationship)) return;
 
     const { member: relationship, singleInstance } = selectedRelationship;
     const slotIndex = singleInstance ? items.findIndex((member, index) =>
@@ -229,9 +245,17 @@ function FamilyHistoryDialog({ items, memberIndex, allowRename, onSave, onCancel
           )}
           <label className={LABEL_CLASS}>
             <span>Relationship</span>
-            <select className={FIELD_CLASS} value={selection} onChange={(event) => setSelection(event.target.value)} required>
+            <select className={FIELD_CLASS} value={selection} onChange={changeSelection} required>
               <option value="" disabled hidden>Select relationship</option>
-              {RELATIONSHIP_GROUPS.map(({ group, options }) => (
+              {canSelectMember ? memberSections.map(({ group, entries }) => (
+                <optgroup key={group} label={group}>
+                  {entries.filter(({ member }) => hasMemberDetails(member)).map(({ index, roleLabel }) => (
+                    <option key={index} value={index}>
+                      {roleLabel}
+                    </option>
+                  ))}
+                </optgroup>
+              )) : RELATIONSHIP_GROUPS.map(({ group, options }) => (
                 <optgroup key={group} label={group}>
                   {options.map((option) => (
                     <option
@@ -247,7 +271,7 @@ function FamilyHistoryDialog({ items, memberIndex, allowRename, onSave, onCancel
               ))}
             </select>
           </label>
-          <fieldset key={memberIndex} className="min-w-0">
+          <fieldset key={selectedMemberIndex} className="min-w-0">
             <MemberFields draft={draft} onChange={updateDraft} deriveBirthYear={!isAdding} />
           </fieldset>
         </div>
@@ -327,7 +351,7 @@ function PatientFamilyPanel({ patient, panelHeight, onUpdate }) {
           <button
             type="button"
             className="text-xs font-semibold text-white underline underline-offset-2"
-            onClick={() => setEditor({ memberIndex: firstSavedEntry.index, allowRename: true })}
+            onClick={() => setEditor({ memberIndex: firstSavedEntry.index, selectMember: true })}
           >
             View or edit
           </button>
@@ -380,7 +404,7 @@ function PatientFamilyPanel({ patient, panelHeight, onUpdate }) {
         <FamilyHistoryDialog
           items={items}
           memberIndex={editor.memberIndex}
-          allowRename={editor.allowRename}
+          memberSections={editor.selectMember ? sections : undefined}
           onSave={saveMember}
           onCancel={() => setEditor(null)}
         />
