@@ -144,22 +144,6 @@
   flex-shrink: 0;
 }
 
-.opa-request-type {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding: 9px;
-}
-
-.opa-request-type select {
-  padding: 4px 8px;
-  border: 1px solid #cbd5df;
-  border-radius: 4px;
-  background: #fff;
-  font: inherit;
-}
-
 .op-appointments-screen .opa-appointment-flow .opa-request-grid > .opa-patient-select,
 .op-appointments-screen .opa-appointment-flow .opa-request-grid > .opa-slot-select {
   width: 232px;
@@ -269,19 +253,6 @@
 /* The patient view includes a third panel, so it uses the compact layout. */
 .op-appointments-screen:has(.with-previous) {
   padding-inline: 1px 24px;
-}
-
-.op-appointments-screen:has(.with-previous) .opa-tabs {
-  flex-basis: 48px;
-  height: 48px;
-  padding-left: 5px;
-}
-
-.op-appointments-screen:has(.with-previous) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
 }
 
 .op-appointments-screen:has(.with-previous) .opa-content {
@@ -490,21 +461,6 @@
 
 .op-appointments-screen:has(.preliminary-checkup-app) .opa-window {
   box-shadow: 0 2px 18px #24384a18;
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 11px;
-  gap: 4px;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
 }
 
 .op-appointments-screen:has(.preliminary-checkup-app) .opa-content {
@@ -643,11 +599,13 @@
 
 .op-appointments-screen .preliminary-checkup-app.no-doctor .opa-reported-box {
   min-height: 152px;
+  height: auto;
+  margin: 8px;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-reported-actions button.active:not(:disabled) {
-  background: #349398;
-  border-color: #349398;
+  background: #217e85;
+  border-color: #217e85;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-invalid-select:disabled {
@@ -655,23 +613,6 @@
   border-color: #ffb5b5;
   color: #c62727;
   opacity: 1;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow) .opa-window {
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 12px;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
 }
 
 .op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-content {
@@ -758,16 +699,6 @@
 
 .op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) {
   padding: 16px 12px 0;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) .opa-tabs button {
-  height: 40px;
-  font-size: 14px;
 }
 
 .op-appointments-screen .preliminary-checkup-app:not(.no-doctor).opa-prelim-layout {
@@ -958,20 +889,6 @@
   flex: 1;
   height: auto;
   min-height: 0;
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.slot-options-app) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 11px;
-}
-
-.op-appointments-screen:has(.slot-options-app) .opa-tabs button {
-  width: auto;
-  height: 39px;
-  padding-inline: 24px;
-  font-size: 14px;
 }
 
 .op-appointments-screen:has(.slot-options-app) .opa-content {
@@ -1291,7 +1208,7 @@
 }
 
 .op-appointments-screen:has(.tab4-fix-date-app) .opa-content {
-  padding-inline: clamp(16px, 1.7vw, 32px) 16px;
+  padding-inline: 16px;
 }
 
 .op-appointments-screen .tab4-fix-date-app .slot-options-grid select:disabled {
@@ -1843,7 +1760,8 @@
   }
 
   .op-appointments-screen .opa-appointment-flow :is(.opa-request-grid, .opa-reporting-row),
-  .op-appointments-screen .opa-appointment-flow.with-previous .opa-request-grid {
+  .op-appointments-screen .opa-appointment-flow.with-previous .opa-request-grid,
+  .op-appointments-screen .opa-appointment-flow:not(.with-previous) .opa-request-grid {
     grid-template-columns: minmax(65px, 0.44fr) minmax(0, 1fr);
   }
 
@@ -1900,6 +1818,15 @@
     min-width: 455px;
   }
 
+  .op-appointments-screen .preliminary-checkup-app.no-doctor .opa-reported-grid[data-mode="idle"] {
+    grid-template-columns: minmax(80px, 100px) minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .preliminary-checkup-app.no-doctor .opa-reported-grid[data-mode="idle"] > :is(label, #opa-prelim-doctor, #opa-prelim-date, #opa-prelim-slot) {
+    grid-area: auto;
+  }
+
   .op-appointments-screen .preliminary-checkup-app .opa-slots-head {
     height: auto;
     grid-template-rows: auto auto;
@@ -1946,7 +1873,7 @@
 }
 
 @container opa-layout (width >= 1500px) and (width < 1780px) {
-  .op-appointments-screen .slot-options-app.tab4-fix-date-app:has(.opa-dated-columns) {
+  .op-appointments-screen .slot-options-app.tab4-fix-date-app {
     grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
   }
 
@@ -2036,7 +1963,7 @@
 }
 
 .op-appointments-screen.opa-shared-shell .opa-content {
-  overflow-x: hidden;
+  overflow: auto;
 }
 
 @container opa-layout (width >= 1160px) {
@@ -2100,6 +2027,124 @@
   background: #ffffff24;
 }
 
+.opa-appointment-reference .opa-shared-header {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 57px;
+  padding-inline: 23px;
+  background: #1e2630;
+}
+
+.opa-appointment-reference .opa-shared-header h1 {
+  grid-row: 1;
+  grid-column: 1;
+  text-align: left;
+  font-size: 22px;
+  letter-spacing: normal;
+}
+
+.opa-appointment-reference .opa-shared-header button {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+@media (min-width: 1160px) {
+  .op-appointments-screen.opa-appointment-reference:has(.opa-appointment-flow) .opa-content {
+    padding: 14px 16px;
+  }
+}
+
+@container opa-layout (width >= 1160px) {
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) {
+    max-width: 1605px;
+    min-height: 100%;
+    grid-template-columns: minmax(560px, 680fr) minmax(0, 908fr);
+    gap: 17px;
+    align-items: stretch;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) > section {
+    height: auto;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-booking-head {
+    height: 52px;
+    padding-inline: 17px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-booking-head h2 {
+    font-size: 21px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-booking-actions button {
+    height: 33px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-booking-actions .add {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-box {
+    min-height: 388px;
+    margin: 10px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-title {
+    height: 53px;
+    padding-inline: 12px;
+    border-bottom: 1px solid #cfd8e3;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-title strong {
+    font-size: 15px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-grid {
+    grid-template-columns: 100px minmax(0, 1fr) 105px minmax(0, 1fr);
+    gap: 7px 8px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-grid label {
+    height: 31px;
+    font-size: 15px;
+  }
+
+  .opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) :is(.opa-request-title, .opa-request-grid) :is(input, select) {
+    height: 35px;
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-appointment-flow:has(.opa-blank-panel) .opa-request-title select {
+    width: 137px;
+    background: #fff;
+  }
+}
+
+@media (max-width: 900px) {
+  .op-appointments-screen.opa-appointment-reference .opa-tabs {
+    flex: 0 0 auto;
+    height: auto;
+    flex-wrap: wrap;
+    align-items: stretch;
+    padding: 6px 8px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button {
+    flex: 1 1 180px;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 10px;
+    border-bottom: 1px solid #b9c5d2;
+    border-radius: 5px;
+  }
+}
+
 .opa-slot-cancel-dialog {
   width: min(358px, calc(100vw - 32px));
   max-width: calc(100% - 24px);
@@ -2155,13 +2200,59 @@
 }
 
 @media (max-width: 540px) {
-  .opa-shared-header {
+  .opa-appointment-reference .opa-shared-header {
     grid-template-columns: auto 1fr;
   }
 
-  .opa-shared-header h1 {
+  .opa-appointment-reference .opa-shared-header h1 {
     grid-column: 1 / -1;
     grid-row: 1;
     font-size: 16px;
   }
+
+  .opa-appointment-reference .opa-shared-header button {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (min-width: 901px) {
+  .op-appointments-screen.opa-shared-shell.opa-appointment-reference:has(.opa-window) {
+    padding: 8px 0 0 16px;
+  }
+
+  .opa-appointment-reference .opa-shared-header {
+    min-height: 46px;
+    padding-inline: 18px;
+  }
+
+  .opa-appointment-reference .opa-shared-header h1 {
+    font-size: 18px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs {
+    height: 48px;
+    flex-basis: 48px;
+    gap: 4px;
+    padding-inline: 14px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button {
+    width: auto;
+    height: 39px;
+    padding-inline: 24px;
+    font-size: 14px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button.active {
+    height: 41px;
+  }
+}
+
+.op-appointments-screen .opa-slot-structure:not(.tab4-fix-date-app) .time-slot-column {
+  flex-basis: 180px;
+}
+
+.op-appointments-screen.opa-appointment-reference .opa-tabs button:hover {
+  transform: none;
 }

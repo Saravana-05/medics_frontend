@@ -59,6 +59,11 @@ const createInitialBooking = () => {
   const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   return { ...appointmentMock.defaultBooking, requestedAt: localTime, date: dateForInput(localTime), requestHow: "" };
 };
+const createAppointmentDraft = () => ({
+  ...createInitialBooking(),
+  date: "",
+  requestHow: "Direct",
+});
 const patientInitials = name => name
   .replace(/^(Mr\.|Mrs\.|Ms\.|Master|Baby)\s*/i, "")
   .split(/\s+/)
@@ -356,7 +361,7 @@ function PreviousInformationExact({ patient }) {
 }
 
 function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSlots, selectedToken, setSelectedToken, structures, confirmAppointment }) {
-  const [mode, setMode] = useState("idle");
+  const [mode, setMode] = useState(() => booking.status === "booked" ? "select" : "new");
   const [additionalOpen, setAdditionalOpen] = useState(false);
   const canEdit = mode === "new" || mode === "modify";
   const selectedSlot = slots.find(slot => slot.token === Number(selectedToken));
@@ -398,7 +403,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     setBooking(current => ({ ...current, doctor, date, token: firstFree?.token || "", time: firstFree?.time || "" }));
   };
   const startNew = () => {
-    const initial = createInitialBooking();
+    const initial = createAppointmentDraft();
     setMode("new");
     setSelectedToken("");
     setSlots([]);
@@ -408,8 +413,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       ...current,
       requestedAt: initial.requestedAt,
       requestStaff: "",
-      requestType: "<None>",
-      requestHow: "Direct",
+      requestHow: initial.requestHow,
       date: initial.date,
       doctor: "",
       token: "",
@@ -438,7 +442,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     setSelectedToken("");
     setPatient(null);
     setAdditionalOpen(false);
-    setBooking(current => ({ ...current, ...createInitialBooking(), requestStaff: "" }));
+    setBooking(current => ({ ...current, ...createAppointmentDraft(), requestStaff: "" }));
   };
   const addSlots = () => {
     loadSlotsIfReady();
@@ -501,7 +505,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     <div className={`opa-appointment-flow ${showPatientFlow ? "with-previous" : ""}`}>
       <section className="opa-booking-card">
         <div className="opa-booking-head">
-          <h2>booking</h2>
+          <h2>Booking</h2>
           <div className="opa-booking-actions">
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode === "new"}>New</button>
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
@@ -585,15 +589,6 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
             </div>
           </>
         )}
-        <label className="opa-request-type">
-          Request type
-          <select value={booking.requestType || "<None>"} onChange={event => updateBooking({ requestType: event.target.value })} disabled={!canEdit}>
-            <option>&lt;None&gt;</option>
-            <option>Phone</option>
-            <option>Walk-in</option>
-            <option>WhatsApp</option>
-          </select>
-        </label>
       </section>
       {showSlots ? <AppointmentSlotsPanel doctor={booking.doctor} date={booking.date} slots={slots} selectedToken={selectedToken} onSelect={selectSlot} onAction={updateSlotAction} showAllByDefault={showPatientFlow} /> : <section className="opa-blank-panel" aria-label="Appointment workspace" />}
       {showPatientFlow && <PreviousInformationExact patient={patient} />}
@@ -742,7 +737,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
             </div>
           </div>
 
-          <div className="opa-reported-grid">
+          <div className="opa-reported-grid" data-mode={mode}>
             {mode !== "idle" && (
               <>
                 <label htmlFor="opa-prelim-staff">Medic Staff</label>
@@ -903,10 +898,13 @@ function createBuiltInStructures() {
 }
 
 function SlotStructureTab({ structures, setStructures }) {
-  const [form, setForm] = useState(DEFAULT_SLOT_FORM);
-  const [slots, setSlots] = useState(() => makeSlots(DEFAULT_SLOT_FORM, "", false));
-  const [selectedId, setSelectedId] = useState("");
-  const [sessions, setSessions] = useState([]);
+  const defaultStructure = structures.find(item => item.id === "seed-dr-anand");
+  const [form, setForm] = useState(() => defaultStructure
+    ? { doctor: defaultStructure.doctor, days: defaultStructure.days, start: defaultStructure.start, end: defaultStructure.end, duration: defaultStructure.duration }
+    : DEFAULT_SLOT_FORM);
+  const [slots, setSlots] = useState(() => defaultStructure?.slots ?? makeSlots(DEFAULT_SLOT_FORM, "", false));
+  const [selectedId, setSelectedId] = useState(() => defaultStructure?.id ?? "");
+  const [sessions, setSessions] = useState(() => defaultStructure?.sessions ?? []);
   const [draft, setDraft] = useState(EMPTY_SLOT_SESSION);
   const [mode, setMode] = useState("idle");
   const [previousStructureId, setPreviousStructureId] = useState("");
@@ -916,8 +914,8 @@ function SlotStructureTab({ structures, setStructures }) {
   const structureStartTime = useRef(null);
   const cancelDialog = useRef(null);
   const [slotPickMode, setSlotPickMode] = useState("");
-  const [breakConfirmed, setBreakConfirmed] = useState(false);
-  const [bufferConfirmed, setBufferConfirmed] = useState(false);
+  const [breakConfirmed, setBreakConfirmed] = useState(() => slots.some(slot => slot.status === "break"));
+  const [bufferConfirmed, setBufferConfirmed] = useState(() => slots.some(slot => slot.status === "buffer"));
   const [reportedDuration, setReportedDuration] = useState("00:15:00");
   const [reminders, setReminders] = useState(["00:00:01", "07:00:00", "00:01:00", "00:30:00", "00:00:01"]);
   const [patientAppEnabled, setPatientAppEnabled] = useState(true);
@@ -1341,7 +1339,7 @@ export default function OPAppointmentsScreen() {
   const [activeTab, setActiveTab] = useState("Appointment");
   const contentRef = useRef(null);
   const [patient, setPatient] = useState(null);
-  const [booking, setBooking] = useState(createInitialBooking);
+  const [booking, setBooking] = useState(createAppointmentDraft);
   const [slots, setSlots] = useState([]);
   const [selectedToken, setSelectedToken] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -1357,17 +1355,23 @@ export default function OPAppointmentsScreen() {
   }, [showConfirmation]);
 
   return (
-    <main className="op-appointments-screen opa-shared-shell">
+    <main className="op-appointments-screen opa-shared-shell opa-appointment-reference">
       <style>{styles}</style>
       <style>{appointmentFlowStyles}</style>
       <style>{preliminaryFlowStyles}</style>
       <header className="opa-shared-header">
         <button type="button" onClick={() => navigate("/main-menu-2")}><ArrowLeft size={16} /> Main Menu</button>
-        <h1>Trident Skiode - E Medic</h1>
+        <h1>E-Medics</h1>
         <span>Duty Staff: <strong>{booking.staff}</strong></span>
       </header>
       <div className="opa-window">
-        <nav className="opa-tabs">{TABS.map((tab, index) => <button key={tab} type="button" className={activeTab === tab ? "active" : ""} onClick={() => setActiveTab(tab)}>{index + 1}. {tab}</button>)}</nav>
+        <nav className="opa-tabs" aria-label="Appointment sections">
+          {TABS.map((tab, index) => (
+            <button key={tab} type="button" className={activeTab === tab ? "active" : ""} aria-current={activeTab === tab ? "page" : undefined} onClick={() => setActiveTab(tab)}>
+              {index + 1}. {tab}
+            </button>
+          ))}
+        </nav>
         <div ref={contentRef} className="opa-content">
           {activeTab === "Appointment" && <AppointmentTab booking={booking} setBooking={setBooking} patient={patient} setPatient={setPatient} slots={slots} setSlots={setSlots} selectedToken={selectedToken} setSelectedToken={setSelectedToken} structures={structures} confirmAppointment={confirmAppointment} />}
           {activeTab === "Preliminary Checkup" && <PreliminaryCheckupTab booking={booking} setBooking={setBooking} />}
