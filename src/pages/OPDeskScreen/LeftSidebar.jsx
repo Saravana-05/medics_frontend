@@ -87,7 +87,7 @@ export default function LeftSidebar({ activePanel, onPanelChange, patient, onHov
 
     const wrapperStyle = {
       position: "fixed",
-      zIndex:   50,
+      zIndex:   visibleKey === "patientFamily" ? 51 : 50,
       top:      panelTop,
       left:     SIDEBAR_WIDTH + GAP,
       width:    effectivePanelWidth,
@@ -122,7 +122,8 @@ export default function LeftSidebar({ activePanel, onPanelChange, patient, onHov
         break;
       case "patientFamily":
         content = (
-          <PatientFamilyPanel 
+          <PatientFamilyPanel
+            key={patient?.id || patient?.patientId}
             patient={patient} 
             panelHeight={panelHeight}
             onUpdate={(updatedItems) => {

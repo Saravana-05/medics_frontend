@@ -1,5 +1,7 @@
 // src/services/staffService.js
 import axios from 'axios';
+import { personnelMockData } from '../data/personnelMockData';
+import { normalizeAssignments } from '../data/personnelAssignments';
 import { API_BASE_URL } from '../config/apiConfig';
 
 // Get all staff members
@@ -123,3 +125,53 @@ export const deleteStaff = async (id) => {
     throw error;
   }
 };
+
+const PERSONNEL_STORAGE_KEY = "emedic.personnel.v1";
+
+export function getPersonnelProfiles() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PERSONNEL_STORAGE_KEY));
+    if (Array.isArray(stored)) return stored.map(normalizeAssignments);
+  } catch {
+    // The offline directory can still open if storage is unavailable.
+  }
+  return structuredClone(personnelMockData).map(normalizeAssignments);
+}
+
+export function savePersonnelProfile(profile, originalId) {
+  const profiles = getPersonnelProfiles();
+  const index = originalId ? profiles.findIndex(({ staffId }) => staffId === originalId) : -1;
+  if (originalId && index < 0) throw new Error("This personnel record is no longer available.");
+  if (profiles.some(({ staffId }, position) =>
+    position !== index && staffId.toLowerCase() === profile.staffId.toLowerCase())) {
+    throw new Error("This Staff ID is already in use.");
+  }
+  const normalized = normalizeAssignments(profile);
+  if (index < 0) profiles.push(normalized);
+  else profiles[index] = normalized;
+  localStorage.setItem(PERSONNEL_STORAGE_KEY, JSON.stringify(profiles));
+  return profiles;
+}
+
+export function deletePersonnelProfile(staffId) {
+  const profiles = getPersonnelProfiles().filter((profile) => profile.staffId !== staffId);
+  localStorage.setItem(PERSONNEL_STORAGE_KEY, JSON.stringify(profiles));
+  return profiles;
+}
+
+
+/** Offline repository for the reference workbook. A bundle write commits all
+ * three workbook tables together. Older mirror keys stay within the workbook. */
+export function createPersonnelReferenceStorage(hospitalId) {
+  const scope = encodeURIComponent(hospitalId || "zodiac-demo");
+  const prefix = `emedic.personnel.workbook.${scope}.`;
+  return {
+    documentDatabase: `${prefix}documents`,
+    getItem(key) {
+      return localStorage.getItem(prefix + key);
+    },
+    setItem(key, value) {
+      localStorage.setItem(prefix + key, value);
+    },
+  };
+}
