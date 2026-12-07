@@ -44,6 +44,7 @@ export default function DesktopMenuBar({ onLogout }) {
     if (action === "create-book") navigate("/register");
     if (action === "op-appointments") navigate("/op-appointments");
     if (action === "op-desk") navigate("/opdesk");
+    if (action === "staff-list") navigate("/personnel");
     if (action === "logout") onLogout?.();
   };
 

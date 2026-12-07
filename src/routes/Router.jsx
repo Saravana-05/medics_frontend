@@ -1,5 +1,5 @@
 // routes/Router.jsx
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import CreateHospital from "../pages/Home/CreateHospital";
 import OPDeskScreen from "../pages/OPDeskScreen";
@@ -7,6 +7,7 @@ import FrontOfficeDeskScreen from "../pages/FrontOfficeDeskScreen";
 import PlatformDeskScreen from "../pages/PlatformDeskScreen";
 import OPAppointmentsScreen from "../pages/OPAppointmentsScreen/OPAppointmentsScreen";
 import MainMenu2 from "../pages/MainMenu2/MainMenu2";
+import Staff from "../components/PlatformDesk/Staff";
 
 // Protected Route Component
 function ProtectedRoute({ children, user, requiredRole }) {
@@ -27,6 +28,7 @@ const ROUTES = {
   PLATFORM_DESK: "/platformdesk",
   OP_APPOINTMENTS: "/op-appointments",
   MAIN_MENU_2: "/main-menu-2",
+  PERSONNEL: "/personnel",
 };
 
 export default function AppRouter({ user, onLogin, onLogout }) {
@@ -46,6 +48,24 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           element={
             <ProtectedRoute user={user} requiredRole="doctor">
               <MainMenu2 onLogout={onLogout} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path={ROUTES.PERSONNEL}
+          element={
+            <ProtectedRoute user={user} requiredRole="doctor">
+              <main className="flex h-dvh min-w-0 flex-col bg-slate-100">
+                <header className="bg-slate-900 px-3 py-2 text-sm text-white">
+                  <Link to={ROUTES.MAIN_MENU_2} className="font-semibold hover:underline">
+                    ← Main Menu
+                  </Link>
+                </header>
+                <div className="min-h-0 flex-1">
+                  <Staff hospitalId={user?.hospital_id ?? user?.clinic_id} />
+                </div>
+              </main>
             </ProtectedRoute>
           }
         />

@@ -12,6 +12,12 @@ export default function PlatformDeskScreen({ user, onLogout }) {
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen);
   };
+  const selectMenu = (menu) => {
+    setActiveMenu(menu);
+    if (menu === "staff" && window.matchMedia("(max-width: 639px)").matches) {
+      setIsSidebarOpen(false);
+    }
+  };
 
   return (
     <div className="h-screen flex flex-col overflow-hidden" style={{ background: "var(--color-surface-alt)", fontFamily: "var(--font-body)" }}>
@@ -24,16 +30,20 @@ export default function PlatformDeskScreen({ user, onLogout }) {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden min-h-0">
+      <div className="relative flex-1 flex overflow-hidden min-h-0">
         {/* Sidebar */}
-        <Sidebar 
-          activeMenu={activeMenu} 
-          onMenuChange={setActiveMenu} 
-          isOpen={isSidebarOpen} 
-        />
+        <div className={activeMenu === "staff" && isSidebarOpen
+          ? "absolute inset-y-0 left-0 z-20 flex shadow-lg sm:contents"
+          : "contents"}>
+          <Sidebar
+            activeMenu={activeMenu}
+            onMenuChange={selectMenu}
+            isOpen={isSidebarOpen}
+          />
+        </div>
 
         {/* Body Content */}
-        <Body activeMenu={activeMenu} />
+        <Body activeMenu={activeMenu} hospitalId={user?.hospital_id ?? user?.clinic_id} />
       </div>
 
       {/* Footer */}

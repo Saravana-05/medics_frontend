@@ -1,0 +1,89 @@
+<div class="shell"><main class="main"><div class="panel-layout">
+<section class="panel" id="personnel-panel"><div class="inactive-watermark" aria-hidden="true">Inactive &amp; Hidden</div><div class="profile-book-tabs" aria-label="Additional personnel panels">
+<button id="flipGrid" type="button" class="profile-book-tab book-grid" aria-expanded="false" aria-controls="grid-panel" title="Open Grid Data"><span class="book-tab-text">Grid</span><span class="book-tab-status">+</span></button>
+<button id="flipHistory" type="button" class="profile-book-tab book-history" aria-expanded="false" aria-controls="history-panel" title="Open Profile History"><span class="book-tab-text">History</span><span class="book-tab-status">+</span></button>
+</div>
+<div class="panelhead"><h2>Personnel Profile</h2><div class="toolbar"><button class="btn" id="new">New</button><button class="btn" id="select">Select</button><button class="btn" id="modify">Modify</button><button class="btn primary" id="save">Save</button><button class="btn" id="cancel">Cancel</button><button class="btn danger" id="delete">Delete</button></div></div>
+<div class="summary"><div class="personnel-name-search"><label for="staff">Name</label><select id="staff"></select></div><div class="personnel-search-group"><input id="search" placeholder="Name / Staff ID" aria-label="Search by name or staff ID"><button type="button" id="personnelSearchButton" class="personnel-search-button">Search</button></div></div>
+<div class="message" id="msg" role="status"></div>
+<div class="profile-identity-strip" aria-label="Selected personnel identity">
+  <div class="identity-discipline"><span id="profileDisciplineText"></span></div>
+  <div class="identity-title"><strong id="profileDisplayName"></strong><span id="profileDisplayDesignation"></span></div>
+</div>
+<div class="body personnel-profile-layout">
+<div class="profile-upper-left"><section class="section"><h3>Primary Information</h3><div class="fields" id="primary"></div></section><section class="section"><h3>Professional Profile</h3><div class="fields" id="professional"></div></section></div>
+<div class="profile-upper-right"><aside class="photobox" aria-label="Personnel photograph">
+<div class="photo-compact-row">
+
+<div class="portrait" id="portrait"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="31" r="18"/><path d="M15 91c0-25 16-37 35-37s35 12 35 37"/></svg></div>
+<div class="photoactions"><button class="btn" type="button" id="upload">Upload</button><button class="btn" type="button" id="shootPhoto">Camera</button><button class="btn" type="button" id="clearPhoto">Clear</button></div></div>
+<input type="file" id="photoFile" accept="image/*" hidden>
+<div class="personnel-bio-summary" id="profileBioSummary" aria-label="Personnel biological information"></div>
+</aside>
+<section class="section"><h3>Contact Information</h3><div class="fields" id="contact"></div></section></div>
+<div class="profile-bottom-left"><section class="section"><h3>Work Assignment<button type="button" id="assignmentOptionsNew" class="assignment-options-trigger" title="Edit Option-2 and Option-3 for this personnel">+ Options</button></h3><div class="fields" id="assignment"></div></section></div>
+<div class="profile-bottom-right"><section class="section"><h3>Care Of / Emergency Contact</h3><div class="fields" id="care"></div></section></div>
+</div><div class="help"><span>Personnel Profile · Offline sample CRUD records</span><span class="stat" id="count"></span></div></section>
+<section class="panel" id="history-panel" hidden><div class="inactive-watermark" aria-hidden="true">Inactive &amp; Hidden</div>
+<div class="panelhead history-head"><h2>Profile History &amp; Work Assignment Options</h2></div>
+<div class="history-tabs" role="tablist" aria-label="Personnel profile history and work assignment options">
+  <button type="button" class="history-tab history-tab-designation active" id="historyTabDesignation" role="tab" aria-controls="historyDesignationPane" aria-selected="true" tabindex="0" data-history-tab="designation">Designation History</button>
+  <button type="button" class="history-tab history-tab-qualification" id="historyTabQualification" role="tab" aria-controls="historyQualificationPane" aria-selected="false" tabindex="-1" data-history-tab="qualification">Qualification History</button>
+  <button type="button" class="history-tab history-tab-assignment" id="historyTabAssignment" role="tab" aria-controls="historyAssignmentPane" aria-selected="false" tabindex="-1" data-history-tab="assignment">Work Assignment Options</button>
+</div>
+<div class="profile-history-layout">
+  <section class="history-module history-designation active" id="historyDesignationPane" role="tabpanel" aria-labelledby="historyTabDesignation" data-history-pane="designation">
+    <div class="history-pane-top"><span class="history-subcount" id="designationCount"></span><span class="history-head-actions"><button type="button" class="history-mini history-new" id="designationNew" title="Add Designation History">+ New</button><button type="button" class="history-mini" id="designationModify" title="Modify selected Designation History">Modify</button><button type="button" class="history-mini danger" id="designationDelete" title="Delete selected Designation History">Delete</button><button type="button" class="history-mini save" id="designationSave" hidden title="Let the PDF file size be less than 75KB">Save</button><button type="button" class="history-mini" id="designationCancel" hidden>Cancel</button></span></div>
+    <div class="history-form" id="designationHistoryForm">
+      <div class="history-field"><label for="dhDesignation">Designation</label><input type="text" id="dhDesignation" disabled><datalist id="designationSuggestions"></datalist></div>
+      <div class="history-field"><label for="dhDate">Appt. Date</label><input type="date" id="dhDate" disabled></div>
+      <div class="history-field"><label for="dhDoc">Appt. Doc</label><span class="history-doc-box"><input type="text" id="dhDoc" aria-label="Appointment document filename" readonly disabled><button type="button" class="history-file-pick" id="dhPick" disabled title="Let the PDF file size be less than 75KB">…</button><button type="button" class="history-pdf-preview" id="dhPdfPreview" title="Preview appointment PDF" aria-label="Preview appointment PDF"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button><input type="file" id="dhFile" accept=".pdf,application/pdf" hidden></span></div>
+      <div class="history-field"><label for="dhType">Appt. Type</label><select id="dhType" disabled><option value="&lt;None&gt;">&lt;None&gt;</option><option value="Appointed">Appointed</option><option value="Joined (Temporary)">Joined (Temporary)</option><option value="Joined (Permanent)">Joined (Permanent)</option><option value="Temporary Assignment">Temporary Assignment</option><option value="Permanent Assignment">Permanent Assignment</option><option value="Promoted">Promoted</option><option value="Visiting Consultant">Visiting Consultant</option><option value="On-Internship">On-Internship</option><option value="Others">Others</option><option value="Joined">Joined</option><option value="Perm. Assignment">Perm. Assignment</option></select></div>
+    </div>
+    <div class="history-table-wrap"><table class="history-table"><thead><tr><th>S.No.</th><th>Designation</th><th>Appt. Type</th><th>Appt. Date</th><th>Appt. Doc</th></tr></thead><tbody id="designationHistoryRows"></tbody></table></div>
+  </section>
+  <section class="history-module history-qualification" id="historyQualificationPane" role="tabpanel" aria-labelledby="historyTabQualification" data-history-pane="qualification">
+    <div class="history-pane-top"><span class="history-subcount" id="qualificationCount"></span><span class="history-head-actions"><button type="button" class="history-mini history-new" id="qualificationNew" title="Add Qualification History">+ New</button><button type="button" class="history-mini" id="qualificationModify" title="Modify selected Qualification History">Modify</button><button type="button" class="history-mini danger" id="qualificationDelete" title="Delete selected Qualification History">Delete</button><button type="button" class="history-mini save" id="qualificationSave" hidden title="Let the PDF file size be less than 75KB">Save</button><button type="button" class="history-mini" id="qualificationCancel" hidden>Cancel</button></span></div>
+    <div class="qualification-editor-scroll"><div class="history-form" id="qualificationHistoryForm">
+      <div class="history-field"><label for="qhQualification">Qualification</label><input type="text" id="qhQualification" maxlength="50" disabled><datalist id="qualificationSuggestions"></datalist></div>
+      <div class="history-field"><label for="qhQualifiedDate">Qualified Date</label><input type="date" id="qhQualifiedDate" aria-label="Qualified Date" disabled></div>
+      <div class="history-field"><label for="qhDiscipline">Qualified Discipline</label><select id="qhDiscipline" disabled></select></div>
+      <div class="history-field"><label for="qhField">Field Of Study</label><select id="qhField" disabled></select></div>
+      <div class="history-field"><label for="qhLevelNew">Course Level</label><select id="qhLevelNew" disabled></select></div>
+      <div class="history-field"><label for="qhCourseName">Course Name</label><select id="qhCourseName" disabled></select></div>
+      <div class="history-field"><label for="qhCourseLongName">Course Long Name</label><select id="qhCourseLongName" disabled></select></div>
+      <div class="history-field"><label for="qhDuration">Course Duration</label><select id="qhDuration" disabled></select></div>
+      <div class="history-field"><label for="qhAuthority">Regulatory Authority</label><select id="qhAuthority" disabled></select></div>
+      <div class="history-field"><label for="qhInstitution">Institution</label><input type="text" id="qhInstitution" maxlength="75" disabled></div>
+      <div class="history-field"><label for="qhQualifiedDoc">Qualified Doc</label><span class="history-doc-box"><input type="text" id="qhQualifiedDoc" aria-label="Qualification document filename" title="Stored PDF filename" readonly disabled><button type="button" class="history-file-pick" id="qhQualifiedPick" disabled title="Let the PDF file size be less than 75KB">…</button><button type="button" class="history-pdf-preview" id="qhPdfPreview" title="Preview qualification PDF" aria-label="Preview qualification PDF"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button><input type="file" id="qhQualifiedFile" accept=".pdf,application/pdf" hidden></span></div>
+      <div class="history-field qual-notes"><label for="qhNote">Note</label><textarea id="qhNote" maxlength="250" rows="3" disabled></textarea></div>
+    </div></div>
+    <div class="history-table-wrap qualification-history-table-wrap"><table class="history-table qualification-history-grid"><thead><tr><th>S.No.</th><th>Qualification</th><th>Qualified Date</th><th>Qualified Discipline</th><th>Field Of Study</th><th>Course Level</th><th>Course Name</th><th>Course Long Name</th><th>Course Duration</th><th>Regulatory Authority</th><th>Institution</th><th>Qualified Doc</th><th>Note</th></tr></thead><tbody id="qualificationHistoryRows"></tbody></table></div>
+  </section>
+  <section class="history-module history-assignment" id="historyAssignmentPane" role="tabpanel" aria-labelledby="historyTabAssignment" data-history-pane="assignment">
+    <div class="assignment-options-actions" id="assignmentOptionsActions" hidden><span>Editing Option-2 and Option-3</span><div><button type="button" class="history-mini save" id="assignmentOptionsSave">Save</button><button type="button" class="history-mini" id="assignmentOptionsCancel">Cancel</button></div></div>
+    <div class="history-module-head"><strong id="extraWorkHeading">Work Assignment</strong><span class="assignment-column-head"><span>Option-2</span><span>Option-3</span></span></div>
+    <div class="extra-assignment-list" id="extraAssignmentFields"></div>
+    <div class="history-work-note">Option-1 is in Personnel Profile. Up to three distinct values per field are saved together, separated by semicolons (;).</div>
+  </section>
+</div></section>
+<section class="panel" id="grid-panel" hidden><div class="panelhead grid-head"><h2>Grid Data</h2><div class="grid-actions"><button type="button" class="grid-tool" id="gridFilterBtn" aria-expanded="false">Filter <span aria-hidden="true">▾</span></button><button type="button" class="grid-tool" id="gridSearchBtn" aria-expanded="false">Search Entries <span aria-hidden="true">⌕</span></button></div></div>
+<div class="grid-popup" id="gridFilterPopup" hidden><div class="grid-popup-title">Visible columns <button type="button" id="gridFilterClose" aria-label="Close">×</button></div><div class="grid-filter-quick"><button type="button" id="gridShowAll">Show all</button><button type="button" id="gridShowDefault">Default fields</button><button type="button" id="gridHideAll">Hide all</button></div><div class="grid-filter-items" id="gridFilterItems"></div></div>
+<div class="grid-popup grid-search-popup" id="gridSearchPopup" hidden><div class="grid-popup-title">Search Entries <button type="button" id="gridSearchClose" aria-label="Close">×</button></div><input id="gridSearchInput" type="search" placeholder="Search all personnel fields..." aria-label="Search all personnel fields"><div class="grid-search-hint">Searches all Staff_Profile fields, including hidden columns.</div><button type="button" id="gridSearchClear">Clear search</button></div>
+<div class="grid-stamps"><div class="grid-section-title">Qualified Discipline</div><div class="stamp-board" id="disciplineStamps"></div></div>
+<div class="grid-records"><div class="grid-records-title"><strong>Staff Profile — Records</strong><span id="gridResultCount"></span></div><div class="grid-scroll"><table id="staffGrid"><thead id="gridThead"></thead><tbody id="gridTbody"></tbody></table></div><div class="grid-foot">Select a row to display its Personnel Profile. Scroll horizontally to view additional columns.</div></div></section>
+</div></main></div>
+<div class="camera-overlay" id="cameraOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="cameraDialogTitle">
+<div class="camera-dialog"><div class="camera-title"><strong id="cameraDialogTitle">Shoot Personnel Photo</strong><button type="button" id="cameraClose" aria-label="Close camera">×</button></div>
+<video id="cameraVideo" autoplay playsinline muted></video><div class="camera-message" id="cameraMessage">Position the person in front of the camera.</div>
+<div class="camera-controls"><button type="button" class="btn primary" id="cameraCapture">Capture Photo</button><button type="button" class="btn" id="cameraCancel">Cancel</button></div></div></div>
+
+
+
+
+<div class="history-pdf-overlay" id="historyPdfOverlay" hidden>
+  <div class="history-pdf-dialog" id="historyPdfDialog" role="dialog" aria-modal="true" aria-labelledby="historyPdfHeading" tabindex="-1">
+    <div class="history-pdf-titlebar"><div class="history-pdf-titlegroup"><strong id="historyPdfHeading">PDF Preview</strong><span id="historyPdfFileName"></span></div><span class="history-pdf-title-actions"><button type="button" class="history-pdf-open" id="historyPdfOpenTab" disabled title="Open the PDF in a new browser tab">Open PDF ↗</button><button type="button" class="history-pdf-close" id="historyPdfClose" aria-label="Close PDF preview">Close ×</button></span></div>
+    <div class="history-pdf-content"><iframe id="historyPdfFrame" title="PDF document preview" hidden></iframe><div class="history-pdf-message" id="historyPdfMessage">Select a PDF to preview it here.</div></div>
+  </div>
+</div>
