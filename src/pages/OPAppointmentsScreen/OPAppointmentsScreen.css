@@ -144,22 +144,6 @@
   flex-shrink: 0;
 }
 
-.opa-request-type {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding: 9px;
-}
-
-.opa-request-type select {
-  padding: 4px 8px;
-  border: 1px solid #cbd5df;
-  border-radius: 4px;
-  background: #fff;
-  font: inherit;
-}
-
 .op-appointments-screen .opa-appointment-flow .opa-request-grid > .opa-patient-select,
 .op-appointments-screen .opa-appointment-flow .opa-request-grid > .opa-slot-select {
   width: 232px;
@@ -271,23 +255,6 @@
   padding-inline: 1px 24px;
 }
 
-.op-appointments-screen:has(.with-previous) .opa-tabs {
-  flex-basis: 48px;
-  height: 48px;
-  padding-left: 5px;
-}
-
-.op-appointments-screen:has(.with-previous) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
-}
-
-.op-appointments-screen:has(.with-previous) .opa-content {
-  padding: 14px 16px;
-}
-
 .op-appointments-screen .opa-appointment-flow.with-previous {
   grid-template-columns: 544px 726px 544px;
   min-width: 1842px;
@@ -325,7 +292,7 @@
 }
 
 .op-appointments-screen .with-previous .opa-request-grid {
-  grid-template-columns: 80px 164px 80px minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(72px, 80px) minmax(0, 1fr));
   gap: 7px 6px;
 }
 
@@ -350,34 +317,50 @@
   width: 110px;
 }
 
-.op-appointments-screen .with-previous .opa-request-grid > :is(.opa-patient-select, .opa-slot-select) {
-  width: 205px;
+.op-appointments-screen .with-previous .opa-request-grid > :is(.opa-patient-select, .opa-slot-select, .opa-phone-msg-pair) {
+  grid-column: 2 / 4;
+  width: 100%;
+  min-width: 0;
+}
+
+.op-appointments-screen .with-previous .opa-phone-msg-pair {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
 .op-appointments-screen .with-previous .opa-patient-demo-inline {
-  top: 85px;
-  right: 18px;
-  width: 194px;
+  position: static;
+  grid-column: 4;
+  grid-row: 3;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 15px 0 0;
+  padding: 0;
+  font-size: 11px;
+  overflow-wrap: break-word;
   text-align: left;
 }
 
 .op-appointments-screen .with-previous .opa-patient-photo-card {
-  top: 130px;
-  right: 48px;
-  width: 118px;
+  position: static;
+  grid-column: 4;
+  grid-row: 4 / span 3;
+  justify-self: center;
+  width: min(118px, 100%);
   border: 0;
 }
 
 .op-appointments-screen .with-previous .opa-patient-avatar {
-  width: 118px;
-  height: 126px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 118 / 126;
   border: 1px solid #d6dbe2;
   border-radius: 3px;
   object-fit: contain;
 }
 
 .op-appointments-screen .with-previous .opa-master-address {
-  width: 291px;
+  width: 100%;
   margin-top: 16px;
   font-size: 12px;
 }
@@ -490,25 +473,6 @@
 
 .op-appointments-screen:has(.preliminary-checkup-app) .opa-window {
   box-shadow: 0 2px 18px #24384a18;
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 11px;
-  gap: 4px;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app) .opa-content {
-  padding: 14px 16px;
 }
 
 .op-appointments-screen .preliminary-checkup-app.opa-prelim-layout {
@@ -643,11 +607,13 @@
 
 .op-appointments-screen .preliminary-checkup-app.no-doctor .opa-reported-box {
   min-height: 152px;
+  height: auto;
+  margin: 8px;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-reported-actions button.active:not(:disabled) {
-  background: #349398;
-  border-color: #349398;
+  background: #217e85;
+  border-color: #217e85;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-invalid-select:disabled {
@@ -655,27 +621,6 @@
   border-color: #ffb5b5;
   color: #c62727;
   opacity: 1;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow) .opa-window {
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 12px;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-tabs button {
-  width: auto;
-  height: 40px;
-  padding-inline: 24px;
-  font-size: 14px;
-}
-
-.op-appointments-screen:has(.opa-appointment-flow:not(.with-previous)) .opa-content {
-  padding: 14px 16px;
 }
 
 .op-appointments-screen .opa-appointment-flow:not(.with-previous) {
@@ -742,14 +687,19 @@
 }
 
 .op-appointments-screen .opa-appointment-flow:not(.with-previous) :is(.opa-request-grid, .opa-request-title) :is(input[readonly], select:disabled),
-.op-appointments-screen .opa-appointment-flow:has(.opa-blank-panel) .opa-request-title select {
+.op-appointments-screen .opa-appointment-flow.booking-only .opa-request-title select {
   background: #f1f3f5;
   opacity: 1;
 }
 
-.op-appointments-screen .opa-appointment-flow:has(.opa-blank-panel) .opa-request-grid input[readonly] {
+.op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-request-grid input[readonly] {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 12px;
+}
+
+.opa-request-grid #opa-booking-request-time::placeholder {
+  color: inherit;
+  opacity: 1;
 }
 
 .op-appointments-screen .opa-appointment-flow:not(.with-previous) .opa-appointment-grid-wrap {
@@ -758,16 +708,6 @@
 
 .op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) {
   padding: 16px 12px 0;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-}
-
-.op-appointments-screen:has(.preliminary-checkup-app:not(.no-doctor)) .opa-tabs button {
-  height: 40px;
-  font-size: 14px;
 }
 
 .op-appointments-screen .preliminary-checkup-app:not(.no-doctor).opa-prelim-layout {
@@ -798,23 +738,24 @@
 }
 
 .opa-prelim-reported-time {
-  position: relative;
   min-width: 0;
-}
-
-.opa-prelim-reported-time input {
-  width: 100%;
-  padding-right: 23px;
+  display: flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5df;
+  border-radius: 4px;
   background: #fff;
-  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
-.opa-prelim-reported-time svg {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.op-appointments-screen .preliminary-checkup-app .opa-reported-grid label[for="opa-prelim-reported-time"] {
+  height: auto;
+  min-height: 27px;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-patient-detail-grid {
@@ -840,6 +781,12 @@
 
 .op-appointments-screen .preliminary-checkup-app .opa-photo-card {
   width: 118px;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-photo-card:empty {
+  height: 126px;
+  border: 1px solid #d6dbe2;
+  border-radius: 3px;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-photo-card .opa-patient-avatar {
@@ -870,13 +817,14 @@
 }
 
 .op-appointments-screen .preliminary-checkup-app:not(.no-doctor) .opa-prev-exact-grid :is(.opa-prev-exact-table-head, .opa-prev-exact-row) {
-  grid-template-columns: 78px 150px 150px 160px 165px 165px 145px 130px;
+  grid-template-columns: 70px 136px 136px 152px 165px 165px 145px 130px;
   height: 32px;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-slots-head {
-  height: 87px;
-  grid-template-rows: 42px 44px;
+  height: auto;
+  grid-template-rows: 42px auto;
+  flex-shrink: 0;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-slots-head h2 {
@@ -885,27 +833,45 @@
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-slot-meta {
-  height: 44px;
-  grid-template-columns: auto 170px auto minmax(0, 1fr) auto 141px;
-  grid-template-rows: 1fr;
-  column-gap: 4px;
-  padding-inline: 11px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  height: auto;
+  min-height: 44px;
+  gap: 6px 12px;
+  padding: 6px 11px;
+  white-space: normal;
   font-family: var(--opa-reference-font);
 }
 
-.op-appointments-screen .preliminary-checkup-app .opa-slot-meta > :is(strong, span, select) {
-  grid-column: auto;
-  grid-row: 1;
+.op-appointments-screen .preliminary-checkup-app .opa-slot-meta > :is(div, label) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-slot-meta select {
+  width: auto;
   height: 23px;
   border-color: #cbd5df;
 }
 
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-blank {
+  display: flex;
+  flex-direction: column;
+}
+
 .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-grid {
-  height: calc(100% - 87px);
+  flex: 1;
+  height: auto;
+  min-height: 0;
   scrollbar-gutter: stable;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-grid :is(.opa-prelim-slot-head, .opa-prelim-slot-row) {
+  min-width: 560px;
+  grid-template-columns: 36px 66px 64px minmax(125px, 1fr) repeat(3, 65px) 62px;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-head {
@@ -917,6 +883,15 @@
 
 .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-row {
   padding: 0;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-row > span {
+  padding-inline: 4px;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-address-box {
+  height: 44px;
+  line-height: 1.35;
 }
 
 .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-row span:nth-child(3) {
@@ -958,24 +933,6 @@
   flex: 1;
   height: auto;
   min-height: 0;
-  zoom: 0.8;
-}
-
-.op-appointments-screen:has(.slot-options-app) .opa-tabs {
-  height: 48px;
-  flex-basis: 48px;
-  padding-left: 11px;
-}
-
-.op-appointments-screen:has(.slot-options-app) .opa-tabs button {
-  width: auto;
-  height: 39px;
-  padding-inline: 24px;
-  font-size: 14px;
-}
-
-.op-appointments-screen:has(.slot-options-app) .opa-content {
-  padding: 14px 15px;
 }
 
 .op-appointments-screen .slot-options-app {
@@ -1290,10 +1247,6 @@
   padding-left: 10px;
 }
 
-.op-appointments-screen:has(.tab4-fix-date-app) .opa-content {
-  padding-inline: clamp(16px, 1.7vw, 32px) 16px;
-}
-
 .op-appointments-screen .tab4-fix-date-app .slot-options-grid select:disabled {
   color: #89939f;
   background-color: #fdfefe;
@@ -1333,9 +1286,13 @@
   color: #8a3434;
 }
 
+.opa-date-manager {
+  container: opa-date-manager / inline-size;
+}
+
 .opa-date-manager-fields {
   display: grid;
-  grid-template-columns: 165px minmax(0, 1fr);
+  grid-template-columns: min(32%, 165px) minmax(0, 1fr);
   font-size: 11px;
 }
 
@@ -1382,8 +1339,13 @@
 
 .opa-date-manager-fields .opa-date-range {
   display: grid;
-  grid-template-columns: 26px 126px minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 126px) max-content minmax(85px, 1fr);
   gap: 5px 6px;
+}
+
+.opa-date-range input {
+  width: 100%;
+  min-width: 0;
 }
 
 .opa-date-range small {
@@ -1409,6 +1371,17 @@
   min-width: 85px;
 }
 
+@container opa-date-manager (width < 400px) {
+  .opa-date-manager-fields .opa-date-range {
+    grid-template-columns: max-content minmax(0, 126px) max-content;
+  }
+
+  .opa-date-range button {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+}
+
 .opa-date-preview {
   margin: 8px 10px 10px;
   border: 1px solid #bcc8d3;
@@ -1425,6 +1398,10 @@
 
 .opa-date-preview-head {
   background: #e7ecef;
+}
+
+.opa-date-preview-head span {
+  align-content: center;
 }
 
 .opa-date-preview-head span,
@@ -1611,6 +1588,14 @@
   border-right: 1px solid #cbd6e1;
 }
 
+.opa-dated-column[data-split="false"] {
+  flex-basis: max(250px, 50%);
+}
+
+.opa-dated-column[data-split="false"] .opa-dated-time-grid .time-slot-column {
+  width: 172px;
+}
+
 .opa-dated-column-head {
   display: flex;
   justify-content: center;
@@ -1677,6 +1662,10 @@
 
 .op-appointments-screen .opa-dated-column .time-slot-column :is(.time-slot-head, .time-slot-row) {
   grid-template-columns: 30px 88px 1fr;
+}
+
+.op-appointments-screen .opa-dated-column[data-split="false"] .time-slot-column :is(.time-slot-head, .time-slot-row) {
+  grid-template-columns: 26px 58px minmax(0, 1fr);
 }
 
 .opa-dated-column .time-slot-row > span {
@@ -1755,19 +1744,14 @@
   min-width: 690px;
 }
 
-.op-appointments-screen :is(.opa-slots-meta, .opa-slot-meta) {
+.op-appointments-screen .opa-slots-meta {
   grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1.35fr) max-content minmax(85px, 0.65fr);
   white-space: normal;
 }
 
-.op-appointments-screen :is(.opa-slots-meta, .opa-slot-meta) > :is(span, select),
-.op-appointments-screen .opa-slot-meta > select {
+.op-appointments-screen .opa-slots-meta > :is(span, select) {
   min-width: 0;
   max-width: 100%;
-}
-
-.op-appointments-screen .preliminary-checkup-app .opa-slot-meta {
-  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1.35fr) max-content minmax(85px, 0.65fr);
 }
 
 .op-appointments-screen .tab4-fix-date-app .slot-operations-panel-react > header > span,
@@ -1799,6 +1783,51 @@
   }
 }
 
+@container opa-layout (1400px <= width < 1780px) {
+  .op-appointments-screen.opa-shared-shell .opa-appointment-flow.with-previous {
+    grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
+  }
+
+  .op-appointments-screen.opa-shared-shell .opa-appointment-flow.with-previous > .opa-previous-panel:last-of-type {
+    grid-column: 3;
+  }
+
+  .op-appointments-screen .preliminary-checkup-app:not(.no-doctor).opa-prelim-layout {
+    grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
+  }
+
+  .op-appointments-screen .preliminary-checkup-app:not(.no-doctor) > .opa-prelim-previous:last-of-type {
+    grid-column: 3;
+  }
+
+  .op-appointments-screen .preliminary-checkup-app:not(.no-doctor) .opa-reported-grid {
+    grid-template-columns: 76px minmax(0, 1fr) 76px minmax(0, 1fr);
+  }
+
+  .op-appointments-screen .preliminary-checkup-app .opa-patient-detail-grid {
+    grid-template-columns: 76px minmax(0, 1fr) minmax(0, 0.85fr) minmax(118px, 1.2fr);
+  }
+
+  .op-appointments-screen .preliminary-checkup-app :is(.opa-reported-grid, .opa-patient-detail-grid) > :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-row > span:nth-child(4) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@container opa-layout (width >= 1780px) {
+  .op-appointments-screen .preliminary-checkup-app:not(.no-doctor).opa-prelim-layout {
+    --opa-prelim-panel-height: 768px;
+    max-width: 1842px;
+    grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
+    gap: 14px;
+  }
+}
+
 @container opa-layout (width < 1160px) {
   .op-appointments-screen :is(.opa-appointment-flow.with-previous, .opa-appointment-flow:not(.with-previous), .preliminary-checkup-app.no-doctor.opa-prelim-layout, .preliminary-checkup-app:not(.no-doctor).opa-prelim-layout, .slot-options-app) {
     grid-template-columns: minmax(0, 1fr);
@@ -1815,10 +1844,6 @@
   .op-appointments-screen .slot-options-app .slot-options-panel,
   .op-appointments-screen .slot-options-app:not(.tab4-fix-date-app) .slot-operations-panel-react {
     height: auto;
-  }
-
-  .op-appointments-screen .opa-appointment-flow .opa-blank-panel {
-    height: 220px;
   }
 
   .op-appointments-screen :is(.opa-appointment-flow, .preliminary-checkup-app, .slot-options-app) :is(.opa-slots-panel, .opa-prelim-blank, .time-slots-panel, .opa-previous-panel, .opa-prelim-previous),
@@ -1843,7 +1868,8 @@
   }
 
   .op-appointments-screen .opa-appointment-flow :is(.opa-request-grid, .opa-reporting-row),
-  .op-appointments-screen .opa-appointment-flow.with-previous .opa-request-grid {
+  .op-appointments-screen .opa-appointment-flow.with-previous .opa-request-grid,
+  .op-appointments-screen .opa-appointment-flow:not(.with-previous) .opa-request-grid {
     grid-template-columns: minmax(65px, 0.44fr) minmax(0, 1fr);
   }
 
@@ -1861,6 +1887,8 @@
   .op-appointments-screen .opa-appointment-flow .opa-request-grid > :is(.opa-patient-demo-inline, .opa-patient-photo-card, .opa-master-address) {
     position: static;
     grid-column: 1 / -1;
+    grid-row: auto;
+    margin-left: 0;
   }
 
   .op-appointments-screen .opa-appointment-flow .opa-patient-photo-card {
@@ -1900,21 +1928,20 @@
     min-width: 455px;
   }
 
+  .op-appointments-screen .preliminary-checkup-app.no-doctor .opa-reported-grid[data-mode="idle"] {
+    grid-template-columns: minmax(80px, 100px) minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .preliminary-checkup-app.no-doctor .opa-reported-grid[data-mode="idle"] > :is(label, #opa-prelim-doctor, #opa-prelim-date, #opa-prelim-slot) {
+    grid-area: auto;
+  }
+
   .op-appointments-screen .preliminary-checkup-app .opa-slots-head {
     height: auto;
     grid-template-rows: auto auto;
   }
 
-  .op-appointments-screen .preliminary-checkup-app .opa-slot-meta {
-    grid-template-columns: max-content minmax(0, 1fr);
-    grid-template-rows: repeat(3, auto);
-    height: auto;
-    padding-block: 8px;
-  }
-
-  .op-appointments-screen .preliminary-checkup-app .opa-slot-meta > :is(strong, span, select) {
-    grid-row: auto;
-  }
 }
 
 .op-appointments-screen .opa-slot-structure > section {
@@ -1945,17 +1972,13 @@
   white-space: nowrap;
 }
 
-@container opa-layout (width >= 1500px) and (width < 1780px) {
-  .op-appointments-screen .slot-options-app.tab4-fix-date-app:has(.opa-dated-columns) {
+@container opa-layout (1160px <= width < 1780px) {
+  .op-appointments-screen.opa-shared-shell .slot-options-app.tab4-fix-date-app {
     grid-template-columns: minmax(0, 544fr) minmax(0, 726fr) minmax(0, 544fr);
   }
 
-  .op-appointments-screen .slot-options-app.tab4-fix-date-app > .slot-operations-panel-react:last-of-type {
-    grid-column: auto;
-  }
-
-  .op-appointments-screen .tab4-fix-date-app .opa-date-range {
-    grid-template-columns: 24px minmax(105px, 126px) minmax(0, 1fr) auto;
+  .op-appointments-screen.opa-shared-shell .slot-options-app.tab4-fix-date-app > .slot-operations-panel-react:last-of-type {
+    grid-column: 3;
   }
 }
 
@@ -2036,7 +2059,8 @@
 }
 
 .op-appointments-screen.opa-shared-shell .opa-content {
-  overflow-x: hidden;
+  overflow: auto;
+  padding: 14px 16px;
 }
 
 @container opa-layout (width >= 1160px) {
@@ -2064,7 +2088,7 @@
   gap: 8px;
   min-height: 44px;
   padding: 5px 14px;
-  background: linear-gradient(110deg, #0e3856, #0d4766);
+  background: #0f4568;
   color: #fff;
   font: 13px var(--opa-reference-font);
 }
@@ -2072,8 +2096,7 @@
 .opa-shared-header h1 {
   margin: 0;
   text-align: center;
-  font: 650 20px/1.2 var(--opa-reference-font);
-  letter-spacing: 0.02em;
+  font: 700 20px/1.2 var(--opa-reference-font);
 }
 
 .opa-shared-header > span {
@@ -2085,19 +2108,113 @@
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 30px;
-  padding: 0 11px;
-  border: 1px solid #56788e;
+  padding: 8px 14px;
+  border: 1px solid #ffffff2e;
   border-radius: 6px;
   background: #ffffff12;
   color: inherit;
   font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px #ffffff0f;
   cursor: pointer;
 }
 
 .opa-shared-header button:hover {
   background: #ffffff24;
+}
+
+.opa-appointment-reference .opa-shared-header {
+  min-height: 57px;
+  padding-inline: 6px 14px;
+}
+
+.op-appointments-screen .opa-appointment-flow.booking-only {
+  grid-template-columns: minmax(0, 510px);
+  height: auto;
+  min-height: 0;
+}
+
+.op-appointments-screen .opa-appointment-flow.booking-only .opa-booking-card {
+  height: auto;
+}
+
+.op-appointments-screen .opa-appointment-flow.booking-only .opa-request-box {
+  min-height: 0;
+}
+
+@container opa-layout (width < 1160px) {
+  .op-appointments-screen .opa-appointment-flow.lookup-pending {
+    grid-template-columns: minmax(0, 510px);
+  }
+
+  .op-appointments-screen .opa-appointment-flow .opa-lookup-workspace {
+    display: none;
+  }
+}
+
+@container opa-layout (width >= 1160px) {
+  .op-appointments-screen .opa-appointment-flow.lookup-pending {
+    grid-template-columns: minmax(0, 510px) minmax(0, 726px);
+  }
+}
+
+@container opa-layout (width >= 510px) {
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-booking-card {
+    min-height: 760px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-request-box {
+    min-height: 292px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-booking-head {
+    height: 40px;
+    padding-inline: 13px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-request-title {
+    height: 38px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-request-title select {
+    width: 103px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) .opa-request-grid {
+    grid-template-columns: repeat(2, 75px minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .op-appointments-screen .opa-appointment-flow:is(.booking-only, .lookup-pending) :is(.opa-request-grid, .opa-request-title) :is(input, select) {
+    height: 26px;
+    min-width: 0;
+  }
+}
+
+
+@media (max-width: 900px) {
+  .op-appointments-screen.opa-appointment-reference .opa-tabs {
+    flex: 0 0 auto;
+    height: auto;
+    flex-wrap: wrap;
+    align-items: stretch;
+    padding: 6px 8px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button {
+    flex: 1 1 180px;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 10px;
+    border-bottom: 1px solid #b9c5d2;
+    border-radius: 5px;
+  }
 }
 
 .opa-slot-cancel-dialog {
@@ -2155,13 +2272,60 @@
 }
 
 @media (max-width: 540px) {
-  .opa-shared-header {
+  .opa-appointment-reference .opa-shared-header {
     grid-template-columns: auto 1fr;
   }
 
-  .opa-shared-header h1 {
+  .opa-appointment-reference .opa-shared-header h1 {
     grid-column: 1 / -1;
     grid-row: 1;
     font-size: 16px;
+  }
+
+  .opa-appointment-reference .opa-shared-header button {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (min-width: 901px) {
+  .op-appointments-screen.opa-shared-shell.opa-appointment-reference:has(.opa-window) {
+    padding: 8px 0 0 16px;
+  }
+
+  .opa-appointment-reference .opa-shared-header {
+    min-height: 46px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs {
+    height: 48px;
+    flex-basis: 48px;
+    gap: 4px;
+    padding-inline: 14px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button {
+    width: auto;
+    height: 39px;
+    padding-inline: 24px;
+    font-size: 14px;
+  }
+
+  .op-appointments-screen.opa-appointment-reference .opa-tabs button.active {
+    height: 41px;
+  }
+}
+
+.op-appointments-screen .opa-slot-structure:not(.tab4-fix-date-app) .time-slot-column {
+  flex-basis: 180px;
+}
+
+.op-appointments-screen.opa-appointment-reference .opa-tabs button:hover {
+  transform: none;
+}
+
+@media (min-width: 1840px) {
+  .op-appointments-screen.opa-shared-shell.opa-appointment-reference:has(.opa-window) {
+    padding: 18px 10px 0 24px;
   }
 }
