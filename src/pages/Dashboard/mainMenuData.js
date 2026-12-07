@@ -12,7 +12,10 @@ export const mainMenuItems = [
   {
     label: "Settings",
     items: [
-      { label: "Primary Settings", children: ["Business Credentials", "Software Options List", "Output Design Formats", "Hospital Rooms List", "Hospital Wards & Departments"].map(label => ({ label })) },
+      { label: "Primary Settings", children: [
+        { label: "Business Credentials", action: "business-credentials" },
+        ...["Software Options List", "Output Design Formats", "Hospital Rooms List", "Hospital Wards & Departments"].map(label => ({ label })),
+      ] },
       { separator: true },
       { label: "Set Personnel List", children: ["Patient List", "Staff List", "Insurer List", "Supplier List"].map(label => ({ label })) },
       { label: "Set Product-Service List", children: ["Drug List", "Lab-Test List", "Service List", "Room Inventory List"].map(label => ({ label })) },

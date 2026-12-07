@@ -162,9 +162,17 @@
 }
 
 .mm2-workspace .em-workspace {
-  background: linear-gradient(to right,
-      #eef1f4 0 max(37.5%, calc(100% - 1200px)),
-      #48b9bb max(37.5%, calc(100% - 1200px)) 100%);
+  --frame-inset: 2.1vw;
+  --hero-right: 4.45vw;
+  background: linear-gradient(to right, #eef1f4 0 37.5%, #48b9bb 37.5% 100%);
+}
+
+.mm2-workspace .em-border-frame {
+  border-width: var(--frame-inset);
+}
+
+.mm2-workspace .em-border-frame-shadow {
+  inset: var(--frame-inset);
 }
 
 .mm2-workspace .em-hospital-label {
@@ -172,22 +180,26 @@
 }
 
 .mm2-workspace .em-hospital-illustration {
-  left: 2.5%;
-  width: min(650px, 39%);
-  max-height: 78%;
+  top: 62%;
+  left: 2.8%;
+  width: 33.2%;
+  max-height: 52%;
   object-fit: contain;
 }
 
 .mm2-workspace .em-brand-mark {
-  right: auto;
-  left: calc(100% + 135px - min(501px, 26.57vw));
-  width: 360px;
-  font-size: 75px;
-  text-align: left;
+  top: 11.8%;
+  right: var(--hero-right);
+  left: auto;
+  width: auto;
+  font-size: clamp(2rem, min(4vw, 8vh), 5rem);
+  text-align: right;
 }
 
 .mm2-workspace .em-doctor-desk-tagline {
-  left: calc(100% - 330px);
+  top: 19.5%;
+  right: var(--hero-right);
+  left: auto;
   color: #d6dadd;
   font-size: clamp(calc(1rem - 5px), calc(1.55vw - 5px), calc(1.9rem - 5px));
   word-spacing: 5px;
@@ -202,10 +214,10 @@
   color: #454b50;
 }
 
-.mm2-workspace .em-quick-actions {
-  right: 80px;
-  width: min(501px, 26.57vw);
-  aspect-ratio: 1 / 1;
+.mm2-workspace .em-quick-actions-carousel {
+  right: var(--hero-right);
+  bottom: 7%;
+  width: min(26.1vw, 49dvh);
 }
 
 .mm2-workspace .em-quick-action-7 {

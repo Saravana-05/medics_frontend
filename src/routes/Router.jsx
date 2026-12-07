@@ -7,6 +7,7 @@ import FrontOfficeDeskScreen from "../pages/FrontOfficeDeskScreen";
 import PlatformDeskScreen from "../pages/PlatformDeskScreen";
 import OPAppointmentsScreen from "../pages/OPAppointmentsScreen/OPAppointmentsScreen";
 import MainMenu2 from "../pages/MainMenu2/MainMenu2";
+import HospitalCredentials from "../pages/HospitalCredentials/HospitalCredentials";
 
 // Protected Route Component
 function ProtectedRoute({ children, user, requiredRole }) {
@@ -27,6 +28,7 @@ const ROUTES = {
   PLATFORM_DESK: "/platformdesk",
   OP_APPOINTMENTS: "/op-appointments",
   MAIN_MENU_2: "/main-menu-2",
+  BUSINESS_CREDENTIALS: "/business-credentials",
 };
 
 export default function AppRouter({ user, onLogin, onLogout }) {
@@ -46,6 +48,15 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           element={
             <ProtectedRoute user={user} requiredRole="doctor">
               <MainMenu2 onLogout={onLogout} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path={ROUTES.BUSINESS_CREDENTIALS}
+          element={
+            <ProtectedRoute user={user} requiredRole="doctor">
+              <HospitalCredentials />
             </ProtectedRoute>
           }
         />
