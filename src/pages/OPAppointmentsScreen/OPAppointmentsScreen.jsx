@@ -28,6 +28,12 @@ const PATIENTS = appointmentMock.patientMasterRecords.map(record => ({
   attendantMsgType: record.attendantMsgType,
   address: [record.address1, record.address2, record.address3].filter(Boolean).join("\n"),
 }));
+const CHECKUP_PATIENT_PROFILES = {
+  "Rohit Nair": { gender: "Male", stage: "Infant", blood: "O-", dob: "22/03/2026", age: "5m 19d", phone: "9001793233", attendant: "Karthikeyan Nair", relationship: "Father", attendantPhone: "9102519621", address: "12, Valluvar Street\nAnna Nagar, Madurai, Madurai - 625020", initials: "RN" },
+  "Arjun Menon": { gender: "Male", stage: "Adult", blood: "O+", dob: "13/08/1992", age: "34y", phone: "9001793201", attendant: "Kavitha Menon", relationship: "Wife", attendantPhone: "9102519601", address: "12, Valluvar Street\nAnna Nagar, Madurai, Madurai - 625020", initials: "AM" },
+  "Priya Nair": { gender: "Female", stage: "Adult", blood: "A+", dob: "31/01/1995", age: "31y", phone: "9001793202", attendant: "Suresh Nair", relationship: "Husband", attendantPhone: "9102519602", address: "44/2, Salai Road\nWoraiyur, Tiruchirappalli - 620003", initials: "PN" },
+  "Aditya Verma": { gender: "Male", stage: "Adult", blood: "B+", dob: "18/02/1994", age: "32y", phone: "9001793211", attendant: "Anitha Verma", relationship: "Wife", attendantPhone: "9102519611", address: "21, Gandhi Road\nAnna Nagar, Chennai - 600040", initials: "AV" },
+};
 const HTML_APPOINTMENT_SLOTS = appointmentMock.appointmentSlots;
 const PREVIOUS_VISITS = appointmentMock.previousVisits;
 const REPORTED_TIME_BY_TOKEN = {
@@ -217,59 +223,62 @@ function PatientMasterInfo({ patient }) {
   );
 }
 
-function PatientConfirmationBlock({ patient, slotOptions, selectedToken, onPatientChange, onSlotChange, disabled }) {
+function PatientConfirmationBlock({ patient, patientChoices, slotOptions, selectedToken, onPatientChange, onSlotChange, disabled, isLookup }) {
   if (!patient) return (
     <>
       <label>Patient</label>
       <select className="opa-danger-select opa-patient-select" value="" onChange={onPatientChange} disabled={disabled}>
-        <option value="">Select Patient from Patient Masters</option>
-        {PATIENTS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        <option value="">{isLookup ? "Select Appointment Patient" : "Select Patient from Patient Masters"}</option>
+        {patientChoices.map(item => <option key={item.id} value={item.id}>{item.label ?? item.name}</option>)}
       </select>
       <div className="opa-patient-demo-inline"></div>
       <label>Slot#-Time</label>
       <select className="opa-danger-select opa-slot-select" value={selectedToken || ""} onChange={onSlotChange} disabled={!slotOptions.length || disabled}>
+        <option value="">Select Appointment Slot#</option>
         {slotOptions.map(slot => <option key={slot.token} value={slot.token}>{slot.token} - {slot.time}</option>)}
       </select>
     </>
   );
+  const demographics = [patient.gender, patient.lifeStage, patient.blood].filter(Boolean).join(" | ");
+  const birthDetails = [`DOB: ${patient.dob || "—"}`, patient.age].filter(Boolean).join(" | ");
   return (
     <>
       <label>Patient</label>
       <select className="opa-danger-select opa-patient-select" value={patient.id} onChange={onPatientChange} disabled={disabled}>
         <option value="">Select Patient from Patient Master</option>
-        {PATIENTS.map(item => <option key={item.id} value={item.id}>{item.name} ({item.id})</option>)}
+        {patientChoices.map(item => <option key={item.id} value={item.id}>{item.label ?? `${item.name} (${item.id})`}</option>)}
       </select>
       <div className="opa-patient-demo-inline">
-        {patient.gender} <span>|</span> {patient.lifeStage} <span>|</span> {patient.blood}<br />
-        DOB: {patient.dob} <span>|</span> {patient.age}
+        {demographics && <div>{demographics}</div>}
+        <div>{birthDetails}</div>
       </div>
       <label>Slot#-Time</label>
       <select className="opa-danger-select opa-slot-select" value={selectedToken || ""} onChange={onSlotChange} disabled={!slotOptions.length || disabled}>
+        <option value="">Select Appointment Slot#</option>
         {slotOptions.map(slot => <option key={slot.token} value={slot.token}>{slot.token} - {slot.time}</option>)}
       </select>
       <label className="opa-phone-msg-label">Phone-Msg</label>
       <div className="opa-inline-pair opa-phone-msg-pair">
-        <input value={patient.phone} readOnly />
-        <select value={patient.messageType} readOnly><option>Phone</option><option>WApp</option></select>
+        <input value={patient.phone ?? ""} readOnly />
+        <select value={patient.messageType ?? ""} disabled><option value=""></option><option>Phone</option><option>WApp</option></select>
       </div>
       <div className="opa-patient-photo-card">
         <PatientPortrait patient={patient} />
         <strong>{patient.name}</strong>
       </div>
-      <textarea className="opa-master-address" value={patient.address} readOnly />
+      <textarea className="opa-master-address" value={patient.address ?? ""} readOnly />
     </>
   );
 }
 
-function AppointmentSlotsPanel({ doctor, date, slots, selectedToken, onSelect, onAction, showAllByDefault }) {
-  const [session, setSession] = useState("");
+function AppointmentSlotsPanel({ doctor, date, slots, selectedToken, onSelect, onAction }) {
+  const [activeSession, setSession] = useState("all");
   const [clock, setClock] = useState(() => APPOINTMENT_CLOCK.format(new Date()));
   useEffect(() => {
     const timer = window.setInterval(() => setClock(APPOINTMENT_CLOCK.format(new Date())), 1000);
     return () => window.clearInterval(timer);
   }, []);
   const firstSession = slots.find(slot => slot.session)?.session;
-  const activeSession = session || (showAllByDefault ? "all" : firstSession || APPOINTMENT_SESSIONS[0]);
   const visibleSlots = activeSession === "all"
     ? slots
     : slots.filter(slot => (slot.session || (!firstSession && APPOINTMENT_SESSIONS[0])) === activeSession);
@@ -363,15 +372,37 @@ function PreviousInformationExact({ patient }) {
 function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSlots, selectedToken, setSelectedToken, structures, confirmAppointment }) {
   const [mode, setMode] = useState(() => booking.status === "booked" ? "select" : "idle");
   const [additionalOpen, setAdditionalOpen] = useState(false);
+  const doctorSelectRef = useRef(null);
   const canEdit = mode === "new" || mode === "modify";
-  const canChooseSchedule = canEdit || mode === "lookup";
+  const isLookup = mode === "lookup";
+  const canChooseSchedule = canEdit || isLookup;
+  useEffect(() => {
+    if (isLookup) doctorSelectRef.current?.focus({ preventScroll: true });
+  }, [isLookup]);
   const selectedSlot = slots.find(slot => slot.token === Number(selectedToken));
   const requestDate = booking.requestedAt
     ? `${bookingDateDisplay(booking.requestedAt)} ${new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" }).format(new Date(booking.requestedAt))}`
     : "";
-  const slotOptions = slots.filter(slot => ["free", "buffer"].includes(slot.status));
+  const slotOptions = slots.filter(slot => ["free", "buffer"].includes(slot.status)
+    || (isLookup && slot.patient && !["cancelled", "absent"].includes(slot.status))
+    || slot === selectedSlot);
+  const patientChoices = isLookup ? slotOptions.filter(slot => slot.patient).map(slot => {
+    const profile = PATIENTS.find(item => item.name === slot.patient);
+    return {
+      ...CHECKUP_PATIENT_PROFILES[slot.patient],
+      ...appointmentMock.appointmentPatientProfiles[slot.patient],
+      ...profile,
+      id: `slot-${slot.token}`,
+      name: slot.patient,
+      label: `${slot.patient} (${slot.token} - ${slot.time})`,
+      slotToken: slot.token,
+    };
+  }) : patient && !PATIENTS.some(item => item.id === patient.id) ? [patient, ...PATIENTS] : PATIENTS;
   const showSlots = Boolean(booking.doctor && slots.length);
   const showPatientFlow = Boolean(showSlots && patient?.id);
+  const reportedTime = patient?.reportedTime ?? (booking.doctor === "Dr. Anand"
+    ? REPORTED_TIME_BY_TOKEN[selectedSlot?.token]?.[0] ?? ""
+    : "");
 
   const updateBooking = patch => {
     setBooking(current => ({ ...current, ...patch }));
@@ -427,6 +458,10 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   };
   const startSelect = () => {
     setMode("lookup");
+    setBooking(current => ({ ...current, doctor: "", date: "", requestedAt: "", requestStaff: "", requestHow: "", token: "", time: "" }));
+    setSlots([]);
+    setSelectedToken("");
+    setPatient(null);
   };
   const startModify = () => {
     if (!selectedSlot) {
@@ -448,7 +483,18 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   const selectSlot = slot => {
     if (!slot || ["break", "block", "hold", "unavailable", "cancelled", "absent"].includes(slot.status)) return;
     setSelectedToken(slot.token);
-    setBooking(current => ({ ...current, token: slot.token, time: slot.time }));
+    const slotPatient = isLookup ? patientChoices.find(item => item.slotToken === slot.token) : null;
+    if (isLookup) setPatient(slotPatient ?? null);
+    setBooking(current => ({
+      ...current,
+      token: slot.token,
+      time: slot.time,
+      ...(isLookup && {
+        requestedAt: slotPatient?.requestedAt ?? "",
+        requestStaff: slotPatient ? current.staff : "",
+        requestHow: slotPatient ? "Direct" : "",
+      }),
+    }));
   };
   const updateSlotAction = (slot, action) => {
     if (!slot) return;
@@ -480,7 +526,16 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     }
   };
   const selectPatient = patientId => {
-    const selectedPatient = PATIENTS.find(item => item.id === patientId) || null;
+    const selectedPatient = patientChoices.find(item => item.id === patientId) ?? null;
+    if (isLookup) {
+      if (selectedPatient) selectSlot(slots.find(slot => slot.token === selectedPatient.slotToken));
+      else {
+        setPatient(null);
+        setSelectedToken("");
+        updateBooking({ token: "", time: "", requestedAt: "", requestStaff: "", requestHow: "" });
+      }
+      return;
+    }
     setPatient(selectedPatient);
     if (!selectedPatient) return;
     const preferredSlot = slotOptions.find(slot => slot.token === Number(selectedToken)) || slotOptions[0];
@@ -500,7 +555,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     confirmAppointment?.({ token: selectedSlot.token, time: selectedSlot.time, status: "booked" });
   };
   return (
-    <div className={`opa-appointment-flow ${showPatientFlow ? "with-previous" : showSlots ? "" : "booking-only"}`}>
+    <div className={`opa-appointment-flow ${showPatientFlow ? "with-previous" : showSlots ? "" : isLookup ? "lookup-pending" : "booking-only"}`}>
       <section className="opa-booking-card">
         <div className="opa-booking-head">
           <h2>Booking</h2>
@@ -528,12 +583,12 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
             </select>
           </div>
           <div className="opa-request-grid">
-            <label>Req. Dt-Time</label>
-            <input type={canEdit ? "datetime-local" : "text"} value={canEdit ? booking.requestedAt : requestDate} onChange={event => updateBooking({ requestedAt: event.target.value })} readOnly={!canEdit} />
+            <label htmlFor="opa-booking-request-time">Req. Dt-Time</label>
+            <input id="opa-booking-request-time" type={canEdit ? "datetime-local" : "text"} value={canEdit ? booking.requestedAt : requestDate} placeholder={isLookup ? "mm/dd/yyyy --:--" : undefined} onChange={event => updateBooking({ requestedAt: event.target.value })} readOnly={!canEdit} />
             <label htmlFor="opa-booking-doctor">Doctor</label>
-            <select id="opa-booking-doctor" value={booking.doctor || "<None>"} onChange={event => {
+            <select ref={doctorSelectRef} id="opa-booking-doctor" value={booking.doctor || "<None>"} onChange={event => {
               const doctor = event.target.value === "<None>" ? "" : event.target.value;
-              updateBooking({ doctor, token: "", time: "" });
+              updateBooking({ doctor, token: "", time: "", ...(isLookup && { requestedAt: "", requestStaff: "", requestHow: "" }) });
               setPatient(null);
               loadSlotsIfReady({ doctor });
             }} disabled={!canChooseSchedule}>
@@ -550,16 +605,18 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
             <label htmlFor="opa-booking-date">Appt. Date</label>
             <input id="opa-booking-date" type={canChooseSchedule ? "date" : "text"} value={canChooseSchedule ? dateForInput(booking.date) : bookingDateDisplay(booking.date)} onChange={event => {
               const date = event.target.value;
-              updateBooking({ date, token: "", time: "" });
+              updateBooking({ date, token: "", time: "", ...(isLookup && { requestedAt: "", requestStaff: "", requestHow: "" }) });
               setPatient(null);
               loadSlotsIfReady({ date });
             }} readOnly={!canChooseSchedule} />
-            {showSlots && mode !== "lookup" && (
+            {showSlots && (
               <PatientConfirmationBlock
                 patient={patient}
+                patientChoices={patientChoices}
+                isLookup={isLookup}
                 slotOptions={slotOptions}
                 selectedToken={selectedToken}
-                disabled={!canEdit}
+                disabled={!canChooseSchedule}
                 onPatientChange={event => selectPatient(event.target.value)}
                 onSlotChange={event => selectSlot(slots.find(slot => slot.token === Number(event.target.value)))}
               />
@@ -569,10 +626,10 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
         {showPatientFlow && (
           <>
             <div className="opa-reporting-box">
-              <div className="opa-reporting-head"><strong>Reporting</strong><select disabled><option></option></select></div>
+              <div className="opa-reporting-head"><strong>Reporting</strong><select aria-label="Reporting staff" disabled><option>{booking.requestStaff}</option></select></div>
               <div className="opa-reporting-row">
-                <label>Reported Time</label><input type="time" step="1" onClick={event => event.currentTarget.showPicker?.()} /><button type="button">&lt;None&gt;</button>
-                <label>Report How</label><select defaultValue="<None>"><option>&lt;None&gt;</option><option>In Time</option><option>Early</option><option>Late</option></select>
+                <label>Reported Time</label>{isLookup ? <input value={reportedTime} readOnly /> : <input type="time" step="1" />}<button type="button" disabled={isLookup}>&lt;None&gt;</button>
+                <label>Report How</label><select value={(isLookup ? patient?.reportHow : booking.reportHow) || "<None>"} onChange={event => updateBooking({ reportHow: event.target.value })} disabled={isLookup}><option>&lt;None&gt;</option><option>In Time</option><option>Early</option><option>Late</option></select>
               </div>
             </div>
             <div className="opa-additional-box">
@@ -589,7 +646,8 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
           </>
         )}
       </section>
-      {showSlots && <AppointmentSlotsPanel doctor={booking.doctor} date={booking.date} slots={slots} selectedToken={selectedToken} onSelect={selectSlot} onAction={updateSlotAction} showAllByDefault={showPatientFlow} />}
+      {showSlots && <AppointmentSlotsPanel key={`${booking.doctor}:${booking.date}`} doctor={booking.doctor} date={booking.date} slots={slots} selectedToken={selectedToken} onSelect={selectSlot} onAction={updateSlotAction} />}
+      {isLookup && !showSlots && <section className="opa-flow-panel opa-lookup-workspace" aria-label="Appointment workspace" />}
       {showPatientFlow && <PreviousInformationExact patient={patient} />}
     </div>
   );
@@ -624,12 +682,6 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     { token: 25, time: "03:00 PM", status: "Free", patient: "", reportedTime: "", checkupTime: "", reportedHow: "" },
     { token: 26, time: "03:15 PM", status: "Free", patient: "", reportedTime: "", checkupTime: "", reportedHow: "" },
   ];
-  const patientProfiles = {
-    "Rohit Nair": { gender: "Male", stage: "Infant", blood: "O-", dob: "22/03/2026", age: "5m 19d", phone: "9001793233", attendant: "Karthikeyan Nair", relationship: "Father", attendantPhone: "9102519621", address: "12, Valluvar Street\nAnna Nagar, Madurai, Madurai - 625020", initials: "RN" },
-    "Arjun Menon": { gender: "Male", stage: "Adult", blood: "O+", dob: "13/08/1992", age: "34y", phone: "9001793201", attendant: "Kavitha Menon", relationship: "Wife", attendantPhone: "9102519601", address: "12, Valluvar Street\nAnna Nagar, Madurai, Madurai - 625020", initials: "AM" },
-    "Priya Nair": { gender: "Female", stage: "Adult", blood: "A+", dob: "31/01/1995", age: "31y", phone: "9001793202", attendant: "Suresh Nair", relationship: "Husband", attendantPhone: "9102519602", address: "44/2, Salai Road\nWoraiyur, Tiruchirappalli - 620003", initials: "PN" },
-    "Aditya Verma": { gender: "Male", stage: "Adult", blood: "B+", dob: "18/02/1994", age: "32y", phone: "9001793211", attendant: "Anitha Verma", relationship: "Wife", attendantPhone: "9102519611", address: "21, Gandhi Road\nAnna Nagar, Chennai - 600040", initials: "AV" },
-  };
   const makeInitialPrelim = name => ({
     whatFor: "New Instance", priority: "Normal", billing: "Self", referral: "<None>", pregnancy: false,
     pregnancyStatus: "", notes: name ? `${name} reported for preliminary checkup.` : "",
@@ -658,7 +710,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
 
   const selectedRow = rows.find(row => row.token === Number(selectedToken));
   const showDetails = Boolean(mode !== "idle" && doctor && booking.medicStaff);
-  const selectedProfile = patientProfiles[selectedRow?.patient] ?? {};
+  const selectedProfile = CHECKUP_PATIENT_PROFILES[selectedRow?.patient] ?? {};
   const canEdit = mode === "new" || mode === "editing";
   const canEditVitals = canEdit && Boolean(selectedRow?.patient);
   const reportedRows = rows.filter(row => row.patient && row.reportedTime && row.status === "Reported");
