@@ -33,8 +33,20 @@
     { "patientId": "PM0009", "patient": "T. Rajendran", "gender": "Male", "dob": "14/07/1974", "age": "52y 1m 27d", "lifeStage": "Adult-Married", "patientPhone": "9840873612", "patientMsgType": "Phone", "attendant": "R. Malathi", "relationship": "Wife", "attendantPhone": "9940361728", "attendantMsgType": "WApp", "address1": "19, Lakshmi Nagar", "address2": "Tambaram East, Chennai", "address3": "Chennai - 600059", "blood": "B+" },
     { "patientId": "PM0010", "patient": "P. Kokilavani", "gender": "Female", "dob": "30/01/1955", "age": "71y 7m 11d", "lifeStage": "Senior-Widowed", "patientPhone": "9442598136", "patientMsgType": "WApp", "attendant": "P. Saranya", "relationship": "Daughter", "attendantPhone": "9789012635", "attendantMsgType": "WApp", "address1": "5, Medical College Road", "address2": "Thanjavur", "address3": "Thanjavur - 613004", "blood": "AB+" }
   ],
-  "appointmentPatientDob": {
-    "Arjun Menon": "13/08/1992"
+  "appointmentPatientProfiles": {
+    "Arjun Menon": {
+      "dob": "13/08/1992",
+      "age": "34y 0m 28d",
+      "gender": "Male",
+      "lifeStage": "Adult-Married",
+      "blood": "O+",
+      "phone": "9000137941",
+      "messageType": "Phone",
+      "address": "12, Valluvar Street\nAnna Nagar, Madurai, Madurai - 625020",
+      "requestedAt": "2026-09-08T08:12",
+      "reportedTime": "08:55:00",
+      "reportHow": "Late"
+    }
   },
   "appointmentSlots": [
     { "token": 1, "time": "09:00 AM", "status": "treated", "statusLabel": "Treated", "patient": "Arjun Menon", "session": "Session 1" },

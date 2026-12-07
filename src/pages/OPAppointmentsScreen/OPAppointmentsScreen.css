@@ -292,7 +292,7 @@
 }
 
 .op-appointments-screen .with-previous .opa-request-grid {
-  grid-template-columns: 80px 164px 80px minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(72px, 80px) minmax(0, 1fr));
   gap: 7px 6px;
 }
 
@@ -317,42 +317,50 @@
   width: 110px;
 }
 
-.op-appointments-screen .with-previous .opa-request-grid > :is(.opa-patient-select, .opa-slot-select) {
-  width: 205px;
+.op-appointments-screen .with-previous .opa-request-grid > :is(.opa-patient-select, .opa-slot-select, .opa-phone-msg-pair) {
+  grid-column: 2 / 4;
+  width: 100%;
+  min-width: 0;
+}
+
+.op-appointments-screen .with-previous .opa-phone-msg-pair {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
 .op-appointments-screen .with-previous .opa-patient-demo-inline {
   position: static;
-  grid-column: 3 / -1;
+  grid-column: 4;
   grid-row: 3;
   width: auto;
   min-width: 0;
   min-height: 0;
-  margin: 15px 0 0 48px;
-  overflow-wrap: anywhere;
+  margin: 15px 0 0;
+  padding: 0;
+  font-size: 11px;
+  overflow-wrap: break-word;
   text-align: left;
 }
 
 .op-appointments-screen .with-previous .opa-patient-photo-card {
   position: static;
-  grid-column: 3 / -1;
+  grid-column: 4;
   grid-row: 4 / span 3;
   justify-self: center;
-  margin-left: 48px;
-  width: 118px;
+  width: min(118px, 100%);
   border: 0;
 }
 
 .op-appointments-screen .with-previous .opa-patient-avatar {
-  width: 118px;
-  height: 126px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 118 / 126;
   border: 1px solid #d6dbe2;
   border-radius: 3px;
   object-fit: contain;
 }
 
 .op-appointments-screen .with-previous .opa-master-address {
-  width: 291px;
+  width: 100%;
   margin-top: 16px;
   font-size: 12px;
 }
