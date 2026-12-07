@@ -373,12 +373,14 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   const [mode, setMode] = useState(() => booking.status === "booked" ? "select" : "idle");
   const [additionalOpen, setAdditionalOpen] = useState(false);
   const doctorSelectRef = useRef(null);
+  const requestStaffRef = useRef(null);
   const canEdit = mode === "new" || mode === "modify";
   const isLookup = mode === "lookup";
   const canChooseSchedule = canEdit || isLookup;
   useEffect(() => {
     if (isLookup) doctorSelectRef.current?.focus({ preventScroll: true });
-  }, [isLookup]);
+    if (mode === "new") requestStaffRef.current?.focus({ preventScroll: true });
+  }, [isLookup, mode]);
   const selectedSlot = slots.find(slot => slot.token === Number(selectedToken));
   const requestDate = booking.requestedAt
     ? `${bookingDateDisplay(booking.requestedAt)} ${new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" }).format(new Date(booking.requestedAt))}`
@@ -560,7 +562,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
         <div className="opa-booking-head">
           <h2>Booking</h2>
           <div className="opa-booking-actions">
-            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode === "new"}>New</button>
+            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode !== "idle"}>New</button>
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
             <button type="button" onClick={startModify} disabled={!selectedSlot || mode === "modify"}>Modify</button>
             <button type="button" onClick={cancel} disabled={mode === "idle"}>Cancel</button>
@@ -572,9 +574,11 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
           <div className="opa-request-title">
             <strong>Request</strong>
             <select
+              ref={requestStaffRef}
               aria-label="Request staff"
               value={booking.requestStaff || ""}
               onChange={event => updateBooking({ requestStaff: event.target.value })}
+              disabled={!canEdit}
             >
               <option value="">&lt;None&gt;</option>
               <option>Mrs. Stella</option>
