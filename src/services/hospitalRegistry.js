@@ -1,7 +1,4 @@
-// In-browser "hospital registry" — stands in for a real backend. Each newly
-// registered hospital ("book") gets an admin login that, on success, is
-// treated as role "doctor" so it lands on OP Desk, same as the built-in
-// demo doctor account. Persisted to localStorage so it survives a refresh.
+// Browser-local hospital registration retained for existing admin logins.
 
 const STORAGE_KEY = "medix_hospitals";
 
@@ -23,7 +20,7 @@ export function getHospitals() {
 }
 
 export function findHospitalByUsername(username) {
-  return readAll().find(h => h.username.toLowerCase() === username.toLowerCase()) || null;
+  return readAll().find(h => h.username?.toLowerCase() === username.toLowerCase()) || null;
 }
 
 // Returns { ok: true, hospital } or { ok: false, error }.

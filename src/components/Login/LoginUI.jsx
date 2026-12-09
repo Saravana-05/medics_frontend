@@ -311,7 +311,7 @@ export default function LoginUI({
         </div>
 
         <div className="medix-login-panel">
-          <Link className="medix-register" to="/register" aria-label="Register as a new user">
+          <Link className="medix-register" to="/register?mode=registration" aria-label="Register as a new user">
             <UserRound />
             <span className="medix-register-copy">
               <strong>Register</strong>

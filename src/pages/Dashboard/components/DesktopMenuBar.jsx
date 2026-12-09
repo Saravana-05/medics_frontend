@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { ACTIVE_BOOK_EVENT, closeBook, deleteBook, getActiveBook, readActiveBook } from "../../../services/bookService";
 import { mainMenuItems } from "../mainMenuData";
 
 function MenuItems({ items, onSelect, submenu = false }) {
@@ -25,6 +26,20 @@ export default function DesktopMenuBar({ onLogout }) {
   const [openMenu, setOpenMenu] = useState(null);
   const menuRef = useRef(null);
   const navigate = useNavigate();
+  const [activeBook, setActiveBook] = useState(readActiveBook);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const syncBook = () => setActiveBook(readActiveBook());
+    window.addEventListener(ACTIVE_BOOK_EVENT, syncBook);
+    window.addEventListener("storage", syncBook);
+    if (readActiveBook()) getActiveBook(controller.signal).catch(() => {});
+    return () => {
+      controller.abort();
+      window.removeEventListener(ACTIVE_BOOK_EVENT, syncBook);
+      window.removeEventListener("storage", syncBook);
+    };
+  }, []);
 
   useEffect(() => {
     const closeOnOutsideClick = event => {
@@ -39,9 +54,32 @@ export default function DesktopMenuBar({ onLogout }) {
     };
   }, []);
 
-  const handleSelect = action => {
+  const handleSelect = async action => {
     setOpenMenu(null);
-    if (action === "create-book") navigate("/register");
+    if (action === "create-book") navigate("/main-menu-2?books=create");
+    if (action === "open-books") navigate("/main-menu-2?books=open");
+    if (["backup", "backup-all", "restore", "restore-create"].includes(action)) {
+      navigate("/main-menu-2?books=" + action);
+    }
+    if (action === "delete-book") {
+      const book = readActiveBook();
+      if (!book || !window.confirm(
+        "Permanently delete the currently open book for " + book.company_name + " (" + book.financial_year
+        + ")? Take a backup first. This will remove its database folder and profile record."
+      )) return;
+      try {
+        await deleteBook(book.book_code);
+      } catch (failure) {
+        window.alert(failure.message);
+      }
+    }
+    if (action === "close-book" && readActiveBook()) {
+      try {
+        await closeBook();
+      } catch (failure) {
+        window.alert(failure.message);
+      }
+    }
     if (action === "op-appointments") navigate("/op-appointments");
     if (action === "op-desk") navigate("/opdesk");
     if (action === "staff-list") navigate("/personnel");
@@ -49,18 +87,25 @@ export default function DesktopMenuBar({ onLogout }) {
     if (action === "logout") onLogout?.();
   };
 
+  const visibleMenus = activeBook
+    ? mainMenuItems
+    : mainMenuItems.filter(({ label }) => label === "Open" || label === "Assist");
+
   return (
     <nav ref={menuRef} className="em-menu-bar" aria-label="Main menu">
-      {mainMenuItems.map(menu => (
+      {visibleMenus.map(menu => (
         <div key={menu.label} className={`em-menu ${openMenu === menu.label ? "is-open" : ""}`}>
           <button type="button" className="em-menu-trigger" aria-haspopup="menu" aria-expanded={openMenu === menu.label}
             onClick={() => setOpenMenu(current => current === menu.label ? null : menu.label)}
             onMouseEnter={() => openMenu && setOpenMenu(menu.label)}>
             {menu.label}
           </button>
-          {openMenu === menu.label && <MenuItems items={menu.items} onSelect={handleSelect} />}
+          {openMenu === menu.label && <MenuItems items={menu.items.filter(item => activeBook || !item.requiresBook)} onSelect={handleSelect} />}
         </div>
       ))}
+      <span className="em-active-book" aria-live="polite">
+        {activeBook ? activeBook.company_name + " (" + activeBook.financial_year + ")" : null}
+      </span>
     </nav>
   );
 }

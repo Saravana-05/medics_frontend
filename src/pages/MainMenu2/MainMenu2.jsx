@@ -1,6 +1,17 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Dashboard from "../Dashboard/Dashboard";
+import BookArchiveForm from "../Home/BookArchiveForm";
+import CompanyBooks from "../Home/CompanyBooks";
+import CreateHospital from "../Home/CreateHospital";
 import "./mainMenu2.css";
+
+const archiveTitles = {
+  backup: "Backup Current Book",
+  "backup-all": "Back-Up All Books",
+  restore: "Restore Current Backup",
+  "restore-create": "Restore Data by Creating Books",
+};
 
 const shortcuts = [
   { number: "01", label: "Appointment", color: "#35649d", route: "/op-appointments" },
@@ -14,8 +25,42 @@ const shortcuts = [
   { number: "09", label: "Referrals", color: "#547795" },
 ];
 
+function BookDialog({ mode, onClose, onSwitch }) {
+  const create = mode === "create";
+  const archiveTitle = archiveTitles[mode];
+  const dialog = useRef(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} aria-label={archiveTitle ?? (create ? "Create a New Book" : "Open Books")}
+      className="mm2-book-dialog"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}>
+      {archiveTitle && <BookArchiveForm key={mode} mode={mode} onDismiss={onClose} />}
+      {create && <CreateHospital onDismiss={onClose} onManageBooks={() => onSwitch("open")} />}
+      {mode === "open" && <CompanyBooks onDismiss={onClose} />}
+    </dialog>
+  );
+}
+
 export default function MainMenu2({ onLogout }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const bookDialog = searchParams.get("books");
+
+  function showBookDialog(mode) {
+    const next = new URLSearchParams(searchParams);
+    if (mode) next.set("books", mode);
+    else next.delete("books");
+    setSearchParams(next, { replace: true });
+  }
 
   const openShortcut = shortcut => {
     if (shortcut.route) {
@@ -53,6 +98,9 @@ export default function MainMenu2({ onLogout }) {
           <Dashboard onLogout={onLogout} hospitalImage="/Team2-enhanced-gray.png" />
         </section>
       </div>
+      {["open", "create", ...Object.keys(archiveTitles)].includes(bookDialog) && (
+        <BookDialog mode={bookDialog} onClose={() => showBookDialog(null)} onSwitch={showBookDialog} />
+      )}
     </main>
   );
 }

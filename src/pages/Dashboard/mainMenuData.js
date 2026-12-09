@@ -2,9 +2,9 @@ export const mainMenuItems = [
   {
     label: "Open",
     items: [
-      { label: "Open Books" }, { label: "Create a New Book", action: "create-book" }, { separator: true },
+      { label: "Open Books", action: "open-books" }, { label: "Create a New Book", action: "create-book" }, { separator: true },
       { label: "Define User" }, { label: "Define User Rights" }, { separator: true },
-      { label: "Back-Up All Books" }, { label: "Restore Data by Creating Books" }, { separator: true },
+      { label: "Back-Up All Books", action: "backup-all" }, { label: "Restore Data by Creating Books", action: "restore-create" }, { separator: true },
       { label: "Show Profile" }, { label: "Check & Update Data" }, { separator: true },
       { label: "Exit", action: "logout" },
     ],
@@ -42,16 +42,17 @@ export const mainMenuItems = [
     label: "Tools",
     items: [
       { label: "Report File Manager" }, { label: "Show Current Book Profile" }, { separator: true },
-      { label: "Backup Current Book" }, { label: "Restore Current Backup" }, { separator: true },
+      { label: "Backup Current Book", action: "backup" }, { label: "Restore Current Backup", action: "restore" }, { separator: true },
       { label: "Shift Closure" }, { label: "Day Closure" }, { label: "Year Closure" }, { separator: true },
       { label: "Wipe All Transaction Data" }, { label: "Wipe Inessential Data" }, { label: "Export Data Settings" },
+      { separator: true }, { label: "Delete Book", action: "delete-book" },
     ],
   },
   {
     label: "Assist",
     items: [
       { label: "Help & About" }, { separator: true }, { label: "Connect to Trident" }, { label: "Software Keys" },
-      { separator: true }, { label: "Close Current Book", action: "logout" },
+      { separator: true, requiresBook: true }, { label: "Close Current Book", action: "close-book", requiresBook: true },
     ],
   },
 ];
