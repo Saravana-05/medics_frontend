@@ -2,6 +2,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import CreateHospital from "../pages/Home/CreateHospital";
+import CompanyBooks from "../pages/Home/CompanyBooks";
 import OPDeskScreen from "../pages/OPDeskScreen";
 import FrontOfficeDeskScreen from "../pages/FrontOfficeDeskScreen";
 import PlatformDeskScreen from "../pages/PlatformDeskScreen";
@@ -86,6 +87,8 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           path={ROUTES.REGISTER}
           element={<CreateHospital />}
         />
+
+        <Route path="/company-books" element={<CompanyBooks />} />
 
         {/* OP Desk Route - Protected for doctors */}
         <Route

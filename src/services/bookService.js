@@ -1,31 +1,122 @@
 import axios from "axios";
-import { API_ENDPOINTS, BOOKS_API_BASE_URL } from "../config/apiConfig";
+import { BOOKS_API_BASE_URL } from "../config/apiConfig";
+
+const ACTIVE_BOOK_KEY = "emedix.activeBook";
+export const ACTIVE_BOOK_EVENT = "emedix:active-book";
+const booksApi = axios.create({
+  baseURL: BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/books",
+});
 
 const fieldLabels = {
   financial_year: "Financial Year",
   company_name: "Hospital / Company Name",
-  short_code: "Short Code",
+  short_code: "Company Code",
 };
 
-export async function createBook({ financialYear, hospitalName, shortCode }) {
+export function readActiveBook() {
   try {
-    const { data } = await axios.post(`${BOOKS_API_BASE_URL.replace(/\/+$/, "")}${API_ENDPOINTS.CREATE_BOOK}`, {
-      financial_year: financialYear.trim(),
-      company_name: hospitalName.trim(),
-      short_code: shortCode.trim(),
-    });
-    return data;
-  } catch (error) {
-    const detail = error.response?.data?.detail;
-    if (typeof detail === "string" && detail) throw new Error(detail, { cause: error });
-    if (Array.isArray(detail) && detail.length) {
-      throw new Error(detail.map(({ loc, msg }) => {
-        const label = fieldLabels[loc?.at(-1)];
-        return label ? `${label}: ${msg}` : msg;
-      }).join("\n"), { cause: error });
-    }
-    throw new Error(error.response
-      ? `Book creation failed (HTTP ${error.response.status}).`
-      : "Could not reach the book service. Check whether the backend is running before trying again.", { cause: error });
+    return JSON.parse(localStorage.getItem(ACTIVE_BOOK_KEY));
+  } catch {
+    return null;
   }
+}
+
+function saveActiveBook(book) {
+  if (book) localStorage.setItem(ACTIVE_BOOK_KEY, JSON.stringify(book));
+  else localStorage.removeItem(ACTIVE_BOOK_KEY);
+  window.dispatchEvent(new Event(ACTIVE_BOOK_EVENT));
+}
+
+booksApi.interceptors.request.use((config) => {
+  config.headers.set("X-Book-Code", readActiveBook()?.book_code ?? "");
+  return config;
+});
+
+booksApi.interceptors.response.use(undefined, (error) => {
+  if (axios.isCancel(error)) throw error;
+  const detail = error.response?.data?.detail;
+  if (typeof detail === "string" && detail) throw new Error(detail, { cause: error });
+  if (Array.isArray(detail) && detail.length) {
+    throw new Error(detail.map(({ loc, msg }) => {
+      const label = fieldLabels[loc?.at(-1)];
+      return label ? label + ": " + msg : msg;
+    }).join("\n"), { cause: error });
+  }
+  throw new Error(error.response
+    ? "Book request failed (HTTP " + error.response.status + ")."
+    : "Could not reach the book service. Check whether the backend is running.", { cause: error });
+});
+
+export async function getBooks(signal) {
+  const { data } = await booksApi.get("", { signal });
+  return data;
+}
+
+export async function createBook({ financialYear, hospitalName, shortCode }) {
+  const { data } = await booksApi.post("/create", {
+    financial_year: financialYear.trim(),
+    company_name: hospitalName.trim(),
+    short_code: shortCode.trim(),
+  });
+  return data;
+}
+
+export async function openBook(bookCode) {
+  const { data } = await booksApi.post("/open", { book_code: bookCode });
+  saveActiveBook(data);
+  return data;
+}
+
+export async function getActiveBook(signal) {
+  const selectedCode = readActiveBook()?.book_code;
+  const { data } = await booksApi.get("/active", { signal });
+  if (readActiveBook()?.book_code === selectedCode) {
+    saveActiveBook(data);
+    return data;
+  }
+  return readActiveBook();
+}
+
+export function resetActiveBook() {
+  if (readActiveBook()) saveActiveBook(null);
+}
+
+export async function closeBook() {
+  await booksApi.post("/close");
+  saveActiveBook(null);
+}
+
+export async function deleteBook(bookCode) {
+  await booksApi.delete("/" + encodeURIComponent(bookCode));
+  if (readActiveBook()?.book_code === bookCode) saveActiveBook(null);
+}
+
+export async function getBackupSettings(signal) {
+  const { data } = await booksApi.get("/backup-settings", { signal });
+  return data;
+}
+
+export async function getBackups(targetDrive, signal) {
+  const { data } = await booksApi.get("/backups", { params: { target_drive: targetDrive }, signal });
+  return data;
+}
+
+export async function backupBook(bookCode, targetDrive) {
+  const { data } = await booksApi.post("/backup", { book_code: bookCode, target_drive: targetDrive });
+  return data;
+}
+
+export async function backupAllBooks(targetDrive) {
+  const { data } = await booksApi.post("/backup-all", { target_drive: targetDrive });
+  return data;
+}
+
+export async function restoreBook(bookCode, targetDrive) {
+  const { data } = await booksApi.post("/restore", { book_code: bookCode, target_drive: targetDrive });
+  return data;
+}
+
+export async function restoreCreateBook(backupZipPath) {
+  const { data } = await booksApi.post("/restore-create", { backup_zip_path: backupZipPath });
+  return data;
 }

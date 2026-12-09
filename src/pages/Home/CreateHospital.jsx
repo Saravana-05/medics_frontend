@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Calendar, Hash, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
 import { registerHospital } from "../../services/hospitalRegistry";
-import { createBook } from "../../services/bookService";
+import { createBook, openBook } from "../../services/bookService";
 
 const FIELD_CLASS = "w-full pl-9 pr-3 py-2.5 rounded-lg text-sm outline-none border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-300 transition-colors";
 
@@ -15,8 +15,9 @@ function Field({ icon: Icon, ...props }) {
   );
 }
 
-export default function CreateHospital() {
+export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const showRegistrationFields = searchParams.get("mode") === "registration";
   const [form, setForm] = useState({ hospitalName: "", address: "", phone: "", adminName: "", username: "", password: "", confirmPassword: "" });
@@ -36,7 +37,7 @@ export default function CreateHospital() {
       if (form.password !== form.confirmPassword) { setError("Passwords do not match."); return; }
       if (form.password.length < 6) { setError("Password must be at least 6 characters."); return; }
     } else if (![financialYear, form.hospitalName, shortCode].every(value => value.trim())) {
-      setError("Fill in Financial Year, Hospital / Company Name, and Short Code.");
+      setError("Fill in Financial Year, Hospital / Company Name, and Company Code.");
       return;
     }
 
@@ -60,12 +61,34 @@ export default function CreateHospital() {
     }
   };
 
+  async function openCreatedBook() {
+    setError("");
+    setSubmitting(true);
+    try {
+      await openBook(createdBookCode);
+      if (onDismiss) onDismiss();
+      else navigate(state?.fromMainMenu ? "/main-menu-2" : "/company-books", { state });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "#f4f6f9" }}>
+    <div className={onDismiss ? "flex justify-center px-4 py-5" : "min-h-screen flex items-center justify-center bg-[#f4f6f9] px-4 py-10"}>
       <div className="w-full max-w-md">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-700 mb-5">
-          <ArrowLeft size={15} /> Back to Login
-        </Link>
+        {onDismiss ? (
+          <button type="button" onClick={onDismiss}
+            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700">
+            <ArrowLeft size={15} /> Back to Main Menu
+          </button>
+        ) : (
+          <Link to={state?.fromMainMenu ? "/main-menu-2" : "/"}
+            className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-700">
+            <ArrowLeft size={15} /> {state?.fromMainMenu ? "Back to Main Menu" : "Back to Login"}
+          </Link>
+        )}
 
         <div className="rounded-2xl bg-white shadow-sm border border-slate-100 p-6 sm:p-8">
           <div className="flex items-center gap-3 mb-1">
@@ -73,7 +96,7 @@ export default function CreateHospital() {
               <Cross size={20} color="white" strokeWidth={2.5} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-800 leading-tight">Create New Hospital</h1>
+              <h1 className="text-lg font-bold text-slate-800 leading-tight">{onDismiss ? "Create a New Book" : "Create New Hospital"}</h1>
               <p className="text-xs text-slate-400">Register your hospital on Medix HMS</p>
             </div>
           </div>
@@ -92,7 +115,7 @@ export default function CreateHospital() {
 
             {!showRegistrationFields && (
               <div>
-                <label htmlFor="short-code" className="text-xs font-semibold text-slate-600 mb-1 block">Short Code *</label>
+                <label htmlFor="short-code" className="text-xs font-semibold text-slate-600 mb-1 block">Company Code *</label>
                 <Field id="short-code" icon={Hash} type="text" inputMode="numeric" pattern="[0-9]+" placeholder="e.g. 002" value={shortCode} onChange={(event) => setShortCode(event.target.value)} disabled={submitting} required />
               </div>
             )}
@@ -147,9 +170,30 @@ export default function CreateHospital() {
               {submitting ? "Creating…" : showRegistrationFields ? "Create Hospital & Continue" : "Submit"}
             </button>
 
-            <p className="text-center text-xs text-slate-400 mt-1">
-              Already registered? <Link to="/" className="font-semibold hover:underline" style={{ color: "var(--color-primary)" }}>Login instead</Link>
-            </p>
+            {!showRegistrationFields && createdBookCode && (
+              <button type="button" disabled={submitting} onClick={openCreatedBook}
+                className="rounded-lg border border-blue-200 py-2.5 text-sm font-semibold text-blue-700 disabled:opacity-50">
+                Open Created Book
+              </button>
+            )}
+
+            {!showRegistrationFields && (
+              onManageBooks ? (
+                <button type="button" onClick={onManageBooks} className="text-sm font-semibold text-blue-700 hover:underline">
+                  Open or manage company books
+                </button>
+              ) : (
+                <Link to="/company-books" state={state} className="text-center text-sm font-semibold text-blue-700 hover:underline">
+                  Open or manage company books
+                </Link>
+              )
+            )}
+
+            {!onDismiss && (
+              <p className="text-center text-xs text-slate-400 mt-1">
+                Already registered? <Link to="/" className="font-semibold hover:underline" style={{ color: "var(--color-primary)" }}>Login instead</Link>
+              </p>
+            )}
           </form>
         </div>
       </div>
