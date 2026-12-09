@@ -96,8 +96,8 @@ export async function getBackupSettings(signal) {
   return data;
 }
 
-export async function getBackups(targetDrive, signal) {
-  const { data } = await booksApi.get("/backups", { params: { target_drive: targetDrive }, signal });
+export async function getBackups(targetDrive, mode, signal) {
+  const { data } = await booksApi.get("/backups", { params: { target_drive: targetDrive, mode }, signal });
   return data;
 }
 
@@ -116,7 +116,7 @@ export async function restoreBook(bookCode, targetDrive) {
   return data;
 }
 
-export async function restoreCreateBook(backupZipPath) {
-  const { data } = await booksApi.post("/restore-create", { backup_zip_path: backupZipPath });
+export async function restoreCreateBook({ mode, backupZipPath, bookCode }) {
+  const { data } = await booksApi.post("/restore-create", { mode, backup_zip_path: backupZipPath, book_code: bookCode });
   return data;
 }
