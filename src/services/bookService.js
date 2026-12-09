@@ -2,6 +2,7 @@ import axios from "axios";
 import { BOOKS_API_BASE_URL } from "../config/apiConfig";
 
 const ACTIVE_BOOK_KEY = "emedix.activeBook";
+const LAST_OPENED_BOOK_KEY = "emedix.lastOpenedBook";
 export const ACTIVE_BOOK_EVENT = "emedix:active-book";
 const booksApi = axios.create({
   baseURL: BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/books",
@@ -16,6 +17,14 @@ const fieldLabels = {
 export function readActiveBook() {
   try {
     return JSON.parse(localStorage.getItem(ACTIVE_BOOK_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function readLastOpenedBook() {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_OPENED_BOOK_KEY));
   } catch {
     return null;
   }
@@ -64,6 +73,8 @@ export async function createBook({ financialYear, hospitalName, shortCode }) {
 export async function openBook(bookCode) {
   const { data } = await booksApi.post("/open", { book_code: bookCode });
   saveActiveBook(data);
+  const { company_name, financial_year, book_code } = data;
+  localStorage.setItem(LAST_OPENED_BOOK_KEY, JSON.stringify({ company_name, financial_year, book_code }));
   return data;
 }
 
@@ -116,7 +127,15 @@ export async function restoreBook(bookCode, targetDrive) {
   return data;
 }
 
-export async function restoreCreateBook({ mode, backupZipPath, bookCode }) {
-  const { data } = await booksApi.post("/restore-create", { mode, backup_zip_path: backupZipPath, book_code: bookCode });
+export async function inspectBackup(file) {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await booksApi.post("/backups/inspect", form);
+  return data;
+}
+
+export async function restoreCreateBook({ mode, backupZipPath, bookCode, tempToken }) {
+  const source = tempToken ? { temp_token: tempToken } : { backup_zip_path: backupZipPath };
+  const { data } = await booksApi.post("/restore-create", { mode, ...source, book_code: bookCode });
   return data;
 }

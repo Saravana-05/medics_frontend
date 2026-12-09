@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { getBooks, openBook } from "../../services/bookService";
+import { getBooks, openBook, readLastOpenedBook } from "../../services/bookService";
 import BookYearPicker from "./BookYearPicker";
 
 const buttonClass = "rounded-md border px-3 py-2 text-sm font-semibold disabled:opacity-50";
@@ -15,7 +15,18 @@ export default function CompanyBooks({ onDismiss } = {}) {
 
   useEffect(() => {
     const controller = new AbortController();
-    getBooks(controller.signal).then(setBooks).catch((failure) => {
+    getBooks(controller.signal).then((available) => {
+      if (controller.signal.aborted) return;
+      const last = readLastOpenedBook();
+      const hospitalBooks = available.filter((book) => book.company_name === last?.company_name);
+      setBooks(available);
+      setSelectedBook(
+        hospitalBooks.find((book) => book.book_code === last?.book_code)
+        ?? hospitalBooks.find((book) => book.financial_year === last?.financial_year)
+        ?? hospitalBooks.sort((first, second) => second.financial_year.localeCompare(first.financial_year))[0]
+        ?? null,
+      );
+    }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.message);
     });
     return () => controller.abort();
