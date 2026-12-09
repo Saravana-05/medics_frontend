@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  backupAllBooks, backupBook, getBackups, getBackupSettings, readActiveBook, restoreBook, restoreCreateBook,
+  backupAllBooks, backupBook, getBackups, getBackupSettings, inspectBackup, readActiveBook, restoreBook, restoreCreateBook,
 } from "../../services/bookService";
 import BookYearPicker from "./BookYearPicker";
 
@@ -15,6 +15,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
   const [drive, setDrive] = useState("");
   const [sourceDrive, setSourceDrive] = useState("");
   const [backupMode, setBackupMode] = useState("all");
+  const [browsed, setBrowsed] = useState(null);
   const [backups, setBackups] = useState(null);
   const [selectedArchive, setSelectedArchive] = useState("");
   const [selectedBook, setSelectedBook] = useState(null);
@@ -24,18 +25,21 @@ export default function BookArchiveForm({ mode, onDismiss }) {
   const active = readActiveBook();
   const create = mode === "restore-create";
   const title = archiveTitles[mode];
-  const fromAllBackup = create && backupMode === "all";
+  const fromAllBackup = create && backupMode === "all" && !browsed;
   const archives = [...new Set(backups?.map((backup) => backup.backup_zip_path))];
-  const books = fromAllBackup ? backups?.filter((backup) => backup.backup_zip_path === selectedArchive) : backups;
+  const books = browsed?.books
+    ?? (fromAllBackup ? backups?.filter((backup) => backup.backup_zip_path === selectedArchive) : backups);
   const archiveLabel = mode === "backup-all" ? "All" : active?.book_code;
   const archiveName = archiveLabel && sourceDrive ? archiveLabel + sourceDrive : "";
+  const archiveFolder = mode === "backup-all" ? "AllBack" + sourceDrive : archiveName;
   const directPath = /^[A-Z]$/.test(drive) && archiveName
-    ? drive + ":\\Trident\\Skiode\\Backup\\E-medix\\" + archiveName + "\\" + archiveName + ".zip"
+    ? drive + ":\\Trident\\Skiode\\Backup\\E-medix\\" + archiveFolder + "\\" + archiveName + ".zip"
     : "";
-  const previewPath = create ? selectedBook?.backup_zip_path || selectedArchive : directPath;
+  const previewPath = create ? browsed?.filename || selectedBook?.backup_zip_path || selectedArchive : directPath;
   const restoring = mode.startsWith("restore");
 
   function clearSelection() {
+    setBrowsed(null);
     setBackups(null);
     setSelectedArchive("");
     setSelectedBook(null);
@@ -57,13 +61,34 @@ export default function BookArchiveForm({ mode, onDismiss }) {
   }, []);
 
   useEffect(() => {
-    if (!create || !/^[A-Z]$/.test(drive)) return;
+    if (!create || browsed || !/^[A-Z]$/.test(drive)) return;
     const controller = new AbortController();
-    getBackups(drive, backupMode, controller.signal).then(setBackups).catch((failure) => {
+    getBackups(drive, backupMode, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setBackups(items);
+    }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.message);
     });
     return () => controller.abort();
-  }, [create, drive, backupMode]);
+  }, [create, drive, backupMode, browsed]);
+
+  async function browseZip(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const inspected = await inspectBackup(file);
+      clearSelection();
+      setBrowsed(inspected);
+      setBackupMode(inspected.mode);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -87,8 +112,12 @@ export default function BookArchiveForm({ mode, onDismiss }) {
     try {
       if (create) {
         const restored = await restoreCreateBook({
-          mode: selectedBook.mode, backupZipPath: selectedBook.backup_zip_path, bookCode: selectedBook.book_code,
+          mode: browsed?.mode ?? selectedBook.mode,
+          backupZipPath: selectedBook.backup_zip_path,
+          bookCode: selectedBook.book_code,
+          tempToken: browsed?.temp_token,
         });
+        if (browsed) clearSelection();
         setMessage(restored.company_name + " (" + restored.book_code + ") is available in Open Books.");
       } else if (mode === "restore") {
         await restoreBook(active.book_code, drive);
@@ -101,6 +130,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
         setMessage("Backup saved to " + result.backup_zip_path);
       }
     } catch (failure) {
+      if (browsed) clearSelection();
       setError(failure.message);
     } finally {
       setBusy(false);
@@ -126,10 +156,22 @@ export default function BookArchiveForm({ mode, onDismiss }) {
             ))}
           </fieldset>
         )}
+        {create && (
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="cursor-pointer rounded-md border px-3 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-blue-500">
+              Browse ZIP
+              <input className="sr-only" type="file" accept=".zip" disabled={busy} onChange={browseZip} />
+            </label>
+            {browsed && (
+              <button type="button" className="text-sm font-semibold text-blue-700 hover:underline"
+                disabled={busy} onClick={clearSelection}>Use drive backups</button>
+            )}
+          </div>
+        )}
         <label className="block text-sm font-semibold">
           Target drive
           <input className="mt-1 block w-20 rounded-md border px-3 py-2" value={drive}
-            pattern="[A-Za-z]" maxLength={1} required disabled={busy}
+            pattern="[A-Za-z]" maxLength={1} required={!browsed} disabled={busy || Boolean(browsed)}
             onChange={(event) => {
               setDrive(event.target.value.toUpperCase());
               clearSelection();
@@ -155,7 +197,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
                 setMessage("");
               }}>
               <option value="">{archives.length ? "Select an All Backup ZIP" : "No All Backup ZIPs available"}</option>
-              {archives.map((archive) => <option key={archive} value={archive}>{archive.split(/[\\/]/).at(-1)}</option>)}
+              {archives.map((archive) => <option key={archive} value={archive}>{archive.split(/[\\/]/).slice(-2).join("\\")}</option>)}
             </select>
           </label>
         )}
@@ -176,7 +218,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
         {message && <p role="status" className="break-words text-sm text-green-700">{message}</p>}
         {error && <p role="alert" className="whitespace-pre-line text-sm text-red-700">{error}</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={busy || !drive || (create && !selectedBook)}
+          <button type="submit" disabled={busy || (!browsed && !drive) || (create && !selectedBook)}
             className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {mode.startsWith("restore") ? "Restore" : "Back Up"}
           </button>
