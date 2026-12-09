@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getBooks, openBook } from "../../services/bookService";
+import BookYearPicker from "./BookYearPicker";
 
 const buttonClass = "rounded-md border px-3 py-2 text-sm font-semibold disabled:opacity-50";
 
@@ -8,6 +9,7 @@ export default function CompanyBooks({ onDismiss } = {}) {
   const { state } = useLocation();
   const fromMainMenu = state?.fromMainMenu || state?.from === "/main-menu-2";
   const [books, setBooks] = useState(null);
+  const [selectedBook, setSelectedBook] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,11 +21,13 @@ export default function CompanyBooks({ onDismiss } = {}) {
     return () => controller.abort();
   }, []);
 
-  async function updateBook(book) {
+  async function openSelectedBook(event) {
+    event.preventDefault();
+    if (!selectedBook || pending) return;
     setPending(true);
     setError("");
     try {
-      await openBook(book.book_code);
+      await openBook(selectedBook.book_code);
       onDismiss?.();
     } catch (failure) {
       setError(failure.message);
@@ -49,18 +53,12 @@ export default function CompanyBooks({ onDismiss } = {}) {
         {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
         {!books && !error && <p role="status">Loading companies…</p>}
         {books?.length === 0 && <p>No companies available.</p>}
-        <ul className="divide-y">
-          {books?.map((book) => (
-            <li key={book.book_code} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                <p className="font-semibold text-slate-900">{book.company_name}</p>
-                <p className="text-sm text-slate-600">{book.financial_year} · {book.book_code}</p>
-              </div>
-              <button type="button" className={buttonClass} disabled={pending}
-                onClick={() => updateBook(book)}>Open</button>
-            </li>
-          ))}
-        </ul>
+        {books?.length > 0 && (
+          <form onSubmit={openSelectedBook} className="space-y-4" aria-busy={pending}>
+            <BookYearPicker books={books} selectedBook={selectedBook} onSelect={setSelectedBook} disabled={pending} />
+            <button type="submit" className={buttonClass} disabled={pending || !selectedBook}>Open</button>
+          </form>
+        )}
       </section>
     </div>
   );
