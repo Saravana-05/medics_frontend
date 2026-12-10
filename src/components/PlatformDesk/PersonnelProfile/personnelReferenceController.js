@@ -1,6 +1,8 @@
 // Adapted from the supplied workbook controller. All DOM queries are scoped to the React host.
-import { SEED, OPTIONS, HISTORY_DESIGNATION_SEED, HISTORY_QUALIFICATION_SEED, QUAL_WORKBOOK_COMBOS } from "../../../data/personnelData";
+import { SEED, OPTIONS as DEFAULT_OPTIONS, HISTORY_DESIGNATION_SEED, HISTORY_QUALIFICATION_SEED, QUAL_WORKBOOK_COMBOS as DEFAULT_QUALIFICATION_OPTIONS } from "../../../data/personnelData";
 export function mountPersonnelReference(root, storage) {
+  const OPTIONS = { ...DEFAULT_OPTIONS, ...storage.lookups };
+  const QUAL_WORKBOOK_COMBOS = { ...DEFAULT_QUALIFICATION_OPTIONS, ...storage.lookups };
   let persist = persistBase,
     renderFields = renderFieldsBase,
     render = renderBase;
@@ -140,7 +142,7 @@ export function mountPersonnelReference(root, storage) {
   }
   function makeField(k, label) {
     let v = value(k),
-      editing = mode !== 'view' && k !== 'Age' && !['Designation', 'Qualification'].includes(k) && (k !== 'Staff_ID' || mode === 'new');
+      editing = mode !== 'view' && !['Age', 'Designation', 'Qualification', 'Staff_ID'].includes(k);
     let type = k === 'DOB' ? 'date' : k === 'E-Mail' ? 'email' : 'text';
     let control;
     if (OPTIONS[k]) {
@@ -242,8 +244,11 @@ export function mountPersonnelReference(root, storage) {
       draft.Name_Prefix = e.target.value;
       updateProfileIdentity();
     });
-    let pic = (draft || current() || {}).Photo || '';
-    $('portrait').innerHTML = pic && pic.startsWith('data:image/') ? `<img alt="Personnel photo" src="${safe(pic)}">` : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="31" r="18"/><path d="M15 91c0-25 16-37 35-37s35 12 35 37"/></svg>';
+    const person = draft || current();
+    const pic = person?.Photo || '';
+    const photoSource = pic.startsWith('data:image/') ? pic
+      : pic && person.Staff_ID ? storage.photoUrl(person.Staff_ID) + '?file=' + encodeURIComponent(pic) : '';
+    $('portrait').innerHTML = photoSource ? `<img alt="Personnel photo" src="${safe(photoSource)}">` : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="31" r="18"/><path d="M15 91c0-25 16-37 35-37s35 12 35 37"/></svg>';
     $('upload').disabled = $('shootPhoto').disabled = $('clearPhoto').disabled = mode === 'view';
     updateProfileIdentity();
   }
@@ -487,13 +492,14 @@ export function mountPersonnelReference(root, storage) {
       '"': '&quot;',
       "'": '&#39;'
     })[c]);
+    const visibleGridRecords = () => records.filter((row) => row.Profile_Status !== 'Inactive & Hidden');
     function filteredRows() {
-      return records.filter(r => (activeDiscipline === null || r.Qualified_Discipline === activeDiscipline) && (!searchTerm || fieldNames.some(f => String(r[f] ?? '').toLocaleLowerCase().includes(searchTerm))));
+      return visibleGridRecords().filter(r => (activeDiscipline === null || r.Qualified_Discipline === activeDiscipline) && (!searchTerm || fieldNames.some(f => String(r[f] ?? '').toLocaleLowerCase().includes(searchTerm))));
     }
     function stampRender() {
       const board = byId('disciplineStamps');
       board.innerHTML = stampDefs.map(([label, key, icon]) => {
-        const n = records.filter(r => key === null || r.Qualified_Discipline === key).length;
+        const n = visibleGridRecords().filter(r => key === null || r.Qualified_Discipline === key).length;
         const words = label.split(' ');
         const labelLines = words.length === 1 ? [label] : [words.slice(0, -1).join(' '), words.at(-1)];
         const twoLineLabel = labelLines.map(part => `<span>${htmlSafe(part)}</span>`).join('');
@@ -508,7 +514,7 @@ export function mountPersonnelReference(root, storage) {
       stampRender();
       const columns = fieldNames.filter(f => visible.has(f));
       const rows = filteredRows();
-      byId('gridResultCount').textContent = `${rows.length} / ${records.length}`;
+      byId('gridResultCount').textContent = `${rows.length} / ${visibleGridRecords().length}`;
       byId('gridThead').innerHTML = '<tr><th>S.No.</th>' + columns.map(f => `<th title="${htmlSafe(f)}">${htmlSafe(captions[f] || f.replaceAll('_', ' '))}</th>`).join('') + '</tr>';
       byId('gridTbody').innerHTML = rows.length ? rows.map((r, i) => `<tr data-staff-id="${htmlSafe(r.Staff_ID)}" class="${r.Staff_ID === selected ? 'selected' : ''} ${r.Profile_Status === 'Inactive & Hidden' ? 'inactive-staff' : ''}"><td>${i + 1}</td>${columns.map(f => `<td title="${htmlSafe(r[f])}">${htmlSafe(r[f] || '<None>')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${columns.length + 1}" style="text-align:center;padding:20px">No matching personnel records</td></tr>`;
       byId('gridTbody').querySelectorAll('tr[data-staff-id]').forEach(tr => tr.onclick = () => {
@@ -605,6 +611,10 @@ export function mountPersonnelReference(root, storage) {
       '"': '&quot;',
       "'": '&#39;'
     })[c]);
+    if (storage.lookups.Appointment_Type) {
+      $h('dhType').innerHTML = storage.lookups.Appointment_Type.map((type) =>
+        '<option value="' + eh(type) + '">' + eh(type) + '</option>').join('');
+    }
     const isIsoDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
     const displayDate = s => isIsoDate(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : String(s || '');
     let desigHistory, qualHistory;
@@ -644,9 +654,8 @@ export function mountPersonnelReference(root, storage) {
       return QUAL_WORKBOOK_COMBOS[field] || [];
     }
 
-    // v29: migrate earlier localStorage tables and keep the approved 100-person record set.
+    // Hydrate the three API tables before initializing the reference panels.
     const V29_BUNDLE_KEY = 'emedics-personnel-transaction-v29';
-    const V29_PROFILE_KEY = 'emedics-personnel-profile-crud-v1';
     let v29Stored = null;
     try {
       v29Stored = JSON.parse(storage.getItem(V29_BUNDLE_KEY) || 'null');
@@ -683,47 +692,6 @@ export function mountPersonnelReference(root, storage) {
       delete r.Appoint_Type;
       delete r.Appoint_Date;
       delete r.Desig_Doc;
-    }
-    // Import missing initial histories from the approved seed without fabricating unknown dates.
-    for (const [rows, seedRows, idKey] of [[desigHistory, HISTORY_DESIGNATION_SEED, 'Desig_History_ID'], [qualHistory, HISTORY_QUALIFICATION_SEED, 'Qual_History_ID']]) {
-      const present = new Set(rows.map(r => r.Staff_ID));
-      const ids = new Set(rows.map(r => r[idKey]));
-      for (const p of records) {
-        if (present.has(p.Staff_ID)) continue;
-        let initial = seedRows.find(r => r.Staff_ID === p.Staff_ID);
-        if (!initial) {
-          initial = idKey === 'Desig_History_ID' ? {
-            Staff_ID: p.Staff_ID,
-            Designation: p.Designation || '<None>',
-            Appointment_Type: '<None>',
-            Appointment_Date: '',
-            Appointment_Doc: ''
-          } : {
-            Staff_ID: p.Staff_ID,
-            Qualification: p.Qualification || '<None>',
-            Qualified_Date: '',
-            Qualified_Discipline: p.Qualified_Discipline || '<None>',
-            Field_Of_Study: '<None>',
-            Course_Level: '<None>',
-            Course_Name: '<None>',
-            Course_LongName: '<None>',
-            Course_Duration: '<Unknown>',
-            Regulatory_Authority: '<Unknown>',
-            Institution: '<None>',
-            Note: 'Initial record — details awaiting confirmation.'
-          };
-        }
-        initial = structuredCloneSafe(initial);
-        if (ids.has(initial[idKey]) || !initial[idKey]) {
-          const prefix = idKey === 'Desig_History_ID' ? 'DH' : 'QH';
-          let no = Math.max(0, ...rows.map(x => Number(String(x[idKey] || '').replace(/\D/g, '')) || 0)) + 1;
-          while (ids.has(prefix + String(no).padStart(4, '0'))) no++;
-          initial[idKey] = prefix + String(no).padStart(4, '0');
-        }
-        ids.add(initial[idKey]);
-        rows.push(initial);
-        present.add(p.Staff_ID);
-      }
     }
     function v29MapDiscipline(v, p) {
       let s = String(v || '<None>').trim();
@@ -1249,7 +1217,7 @@ export function mountPersonnelReference(root, storage) {
       render();
       msg('Changes to Option-2 and Option-3 were cancelled.');
     }
-    function saveOptionsEditing() {
+    async function saveOptionsEditing() {
       if (!optionsEditing || !optionsDraft) return;
       const person = current();
       if (!person) {
@@ -1260,9 +1228,8 @@ export function mountPersonnelReference(root, storage) {
       // Update only these four Staff_Profile fields, preserving Option-1 and every
       // other personnel field, including the linked history IDs.
       for (const k of ASSIGNMENT_KEYS) person[k] = optionsDraft[k];
-      if (!persist()) {
+      if (!await persist()) {
         Object.assign(person, previous);
-        msg('Unable to save Work Assignment options. No changes have been committed.');
         return;
       }
       optionsEditing = false;
@@ -1372,7 +1339,7 @@ export function mountPersonnelReference(root, storage) {
           setDocControl(type, storedName);
           v34RememberPick('Designation', f, sid);
           e.target.value = '';
-          msg('Appointment PDF assigned filename ' + storedName + '. Preview is available; Save History to retain the PDF in this browser where supported.');
+          msg('Appointment PDF assigned filename ' + storedName + '. Preview is available; Save History to upload the PDF to the personnel record.');
         });
       }
       $h(cfg.tbody).addEventListener('click', e => {
@@ -1414,7 +1381,7 @@ export function mountPersonnelReference(root, storage) {
       $h('qhQualifiedDoc').title = name;
       v34RememberPick('Qualification', file, sid);
       e.target.value = '';
-      msg('Qualification PDF assigned filename ' + name + '. Preview is available; Save History to retain the PDF in this browser where supported.');
+      msg('Qualification PDF assigned filename ' + name + '. Preview is available; Save History to upload the PDF to the personnel record.');
     });
     // Course Name and Course Long Name are independent dropdowns; no automatic pairing.
     // While drafting a history item, prevent switching personnel or starting a conflicting edit.
@@ -1512,53 +1479,41 @@ export function mountPersonnelReference(root, storage) {
         v29Derived(draft.Staff_ID, draft);
       }
     }
-    function v29SerializableProfiles(profiles) {
-      return profiles.map(p => {
-        const r = {
-          ...p
-        };
-        delete r.Qualified_Discipline;
-        delete r.Current_Visibility;
-        delete r.Qualification_Hostory_ID;
-        delete r.Lattitude;
-        return r;
-      });
-    }
-    function v29CommitAll(profiles = records, designation = desigHistory, qualification = qualHistory) {
+    let v29CommitResult = null;
+    let savingPersonnel = false;
+    async function v29CommitAll(profiles = records, designation = desigHistory, qualification = qualHistory,
+                               staffId = selected, hide = false) {
+      if (savingPersonnel) return false;
+      const person = profiles.find((row) => row.Staff_ID === staffId);
+      if (!person) return false;
+      const workspace = root.querySelector('.personnel-reference');
+      savingPersonnel = true;
+      workspace.inert = true;
       try {
-        v33RenumberDesignations(designation);
-        const packet = {
-          version: 29,
-          savedAt: new Date().toISOString(),
-          Staff_Profile: v29SerializableProfiles(profiles),
-          Designation_History: designation,
-          Qualification_History: qualification
-        };
-        storage.setItem(V29_BUNDLE_KEY, JSON.stringify(packet)); // SINGLE atomic snapshot
-        // Legacy keys are best-effort mirrors; the v29 transaction remains authoritative.
-        try {
-          storage.setItem(V29_PROFILE_KEY, JSON.stringify(profiles));
-          storage.setItem(HISTORY_KEY, JSON.stringify({
-            Designation_History: designation,
-            Qualification_History: qualification
-          }));
-        } catch {
-          /* Optional compatibility write or read. */
+        const saved = hide ? await storage.hide(staffId) : await storage.save(
+          person,
+          designation.filter((row) => row.Staff_ID === staffId),
+          qualification.filter((row) => row.Staff_ID === staffId),
+        );
+        profiles.splice(profiles.indexOf(person), 1, saved.profile);
+        designation.splice(0, designation.length, ...designation.filter((row) => row.Staff_ID !== staffId), ...saved.designations);
+        qualification.splice(0, qualification.length, ...qualification.filter((row) => row.Staff_ID !== staffId), ...saved.qualifications);
+        for (const [type, key] of [['Designation', 'designations'], ['Qualification', 'qualifications']]) {
+          selectedHistory[type] = saved.historyIds?.[key]?.[selectedHistory[type]] ?? selectedHistory[type];
         }
+        v29CommitResult = saved;
         return true;
-      } catch {
-        msg('Cannot save all three tables. Browser storage may be full. No changes committed.');
+      } catch (failure) {
+        msg(failure.message);
         return false;
+      } finally {
+        workspace.inert = false;
+        savingPersonnel = false;
       }
     }
-    // Expose a safe operational-list predicate. Inactive records remain in the administrative dataset.
 
-    persist = function () {
-      return v29CommitAll();
-    };
-    persistHistory = function () {
-      return v29CommitAll();
-    };
+    persist = () => v29CommitAll();
+    persistHistory = persist;
     // v29 initializes all qualified disciplines from actual dated qualification records.
     v29Recalculate();
     function v29UpdateView() {
@@ -1637,7 +1592,7 @@ export function mountPersonnelReference(root, storage) {
       $h(CONFIG[type].ids[0]).focus();
       msg('Modify the selected history record; Save the History tab to ' + (mode === 'view' ? 'commit' : 'stage') + ' changes.');
     }
-    function v29SaveHistory(type) {
+    async function v29SaveHistory(type) {
       if (historyEditing !== type) return;
       const cfg = CONFIG[type];
       const id = v29StaffId(),
@@ -1706,7 +1661,7 @@ export function mountPersonnelReference(root, storage) {
       v29RenumberQualifications();
       const owner = mode === 'view' ? current() : draft;
       v29Derived(id, owner);
-      if (mode === 'view' && !v29CommitAll()) {
+      if (mode === 'view' && !await v29CommitAll()) {
         desigHistory = oldD;
         qualHistory = oldQ;
         records = oldProfile;
@@ -1717,12 +1672,14 @@ export function mountPersonnelReference(root, storage) {
       }
       updateSuggestions();
       render();
-      v34HistorySaved(type);
-      msg(mode === 'view' ? type + ' History saved and Personnel Profile refreshed.' : type + ' History staged. Save Personnel Profile to commit all three tables, or Cancel to discard.');
+      const attachmentSaved = await v34HistorySaved(type);
+      msg(attachmentSaved === false ? 'History saved. PDF upload failed; reopen Modify to upload again.'
+        : mode === 'view' ? type + ' History saved and Personnel Profile refreshed.'
+        : type + ' History staged. Save Personnel Profile to commit all three tables, or Cancel to discard.');
     }
     saveHistory = v29SaveHistory;
     saveQualificationHistory = () => v29SaveHistory('Qualification');
-    function v29DeleteHistory(type) {
+    async function v29DeleteHistory(type) {
       if (historyEditing || optionsEditing) return;
       const rows = v29Rows(type);
       if (rows.length <= 1) {
@@ -1744,7 +1701,7 @@ export function mountPersonnelReference(root, storage) {
       v33RenumberDesignations();
       v29RenumberQualifications();
       v29Derived(v29StaffId(), mode === 'view' ? current() : draft);
-      if (mode === 'view' && !v29CommitAll()) {
+      if (mode === 'view' && !await v29CommitAll()) {
         desigHistory = oldD;
         qualHistory = oldQ;
         records = oldProfiles;
@@ -1808,7 +1765,7 @@ export function mountPersonnelReference(root, storage) {
       render();
       msg('Personnel Profile and all pending History changes cancelled.');
     };
-    $h('save').onclick = () => {
+    $h('save').onclick = async () => {
       if (!draft || !v29ParentStaging) return;
       if (historyEditing) {
         msg('Save or Cancel the open History editor first.');
@@ -1843,27 +1800,31 @@ export function mountPersonnelReference(root, storage) {
       const changed = structuredCloneSafe(draft);
       const idx = next.findIndex(p => p.Staff_ID === draft.Staff_ID);
       if (idx < 0) next.push(changed);else next[idx] = changed;
-      if (!v29CommitAll(next, desigHistory, qualHistory)) return;
+      const originalId = draft.Staff_ID;
+      if (!await v29CommitAll(next, desigHistory, qualHistory, originalId)) return;
+      const saved = v29CommitResult;
       records = next;
-      selected = draft.Staff_ID;
+      selected = saved.profile.Staff_ID;
       mode = 'view';
       draft = null;
       v29ParentStaging = null;
-      v34CommitStaged();
+      const documentsSaved = await v34CommitStaged(originalId, saved);
       updateSuggestions();
       render();
-      msg('Personnel Profile and both History tables saved together.');
+      msg(saved.attachmentError || (documentsSaved
+        ? 'Personnel Profile and both History tables saved together.'
+        : 'Profile saved. Some PDF uploads failed; reopen Modify to upload them again.'));
     };
     // The Delete action is an archival operation when histories exist, preserving
     // medical-legal continuity and excluding the staff member from operational lists.
-    $h('delete').onclick = () => {
+    $h('delete').onclick = async () => {
       if (mode !== 'view' || historyEditing || optionsEditing) return;
       const p = current();
       if (!p) return;
       if (!confirm('Retain ' + p.Staff_Name + ' and all existing medical/legal history, but mark this profile Inactive & Hidden?')) return;
       const original = p.Profile_Status;
       p.Profile_Status = 'Inactive & Hidden';
-      if (!v29CommitAll()) {
+      if (!await v29CommitAll(records, desigHistory, qualHistory, selected, true)) {
         p.Profile_Status = original;
         return;
       }
@@ -1891,7 +1852,7 @@ export function mountPersonnelReference(root, storage) {
       msg(mode === 'new' ? 'Create an initial record in each History tab; Save Personnel Profile to commit.' : mode === 'edit' ? 'Edit history as needed; save each tab draft and then Save Personnel Profile.' : 'Use New, Modify or Delete in either History tab. Changes save immediately in View mode.');
     }, true);
 
-    // v34 History document preview: PDF bytes are saved locally using IndexedDB when supported.
+    // PDF drafts stay in memory until the profile or history is saved.
     // Old v33 records contain only the PDF filename, not its bytes. Preview explains that limitation.
     const V34_PDF_MAX_BYTES = 75 * 1024;
     const V34_PDF_SIZE_MESSAGE = 'Select a PDF smaller than 75 KB.';
@@ -1904,79 +1865,34 @@ export function mountPersonnelReference(root, storage) {
     const v34PdfStagePrevious = new Map();
     const v34PdfStagedDeletes = new Set();
     const v34PdfKey = (type, staffId, historyId) => [type, staffId, historyId].join('|');
-    let v34PdfDbPromise = null;
-    function v34OpenPdfDb() {
-      if (v34PdfDbPromise) return v34PdfDbPromise;
-      v34PdfDbPromise = new Promise(resolve => {
-        if (!window.indexedDB) {
-          resolve(null);
-          return;
-        }
-        try {
-          const request = indexedDB.open(storage.documentDatabase, 1);
-          request.onupgradeneeded = () => {
-            if (!request.result.objectStoreNames.contains('documents')) request.result.createObjectStore('documents');
-          };
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => resolve(null);
-          request.onblocked = () => resolve(null);
-        } catch {
-          resolve(null);
-        }
-      });
-      return v34PdfDbPromise;
-    }
-    async function v34StoredBlob(key) {
+    async function v34StoredBlob(key, name) {
       if (v34PdfStagedDeletes.has(key)) return null;
       if (v34PdfStaged.has(key)) return v34PdfStaged.get(key);
       if (v34PdfCache.has(key)) return v34PdfCache.get(key);
-      const db = await v34OpenPdfDb();
-      if (!db) return null;
-      return new Promise(resolve => {
-        try {
-          const req = db.transaction('documents', 'readonly').objectStore('documents').get(key);
-          req.onsuccess = () => {
-            const file = req.result;
-            if (file instanceof Blob) v34PdfCache.set(key, file);
-            resolve(file instanceof Blob ? file : null);
-          };
-          req.onerror = () => resolve(null);
-        } catch {
-          resolve(null);
-        }
-      });
+      const [, id] = key.split('|');
+      if (!name) return null;
+      try {
+        const blob = await storage.readDocument(id, name);
+        v34PdfCache.set(key, blob);
+        return blob;
+      } catch {
+        return null;
+      }
     }
     async function v34WritePdf(key, blob) {
-      v34PdfCache.set(key, blob);
-      const db = await v34OpenPdfDb();
-      if (!db) return false;
-      return new Promise(resolve => {
-        try {
-          const tx = db.transaction('documents', 'readwrite');
-          tx.objectStore('documents').put(blob, key);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-          tx.onabort = () => resolve(false);
-        } catch {
-          resolve(false);
-        }
-      });
-    }
-    async function v34DeletePdf(key) {
-      v34PdfCache.delete(key);
-      const db = await v34OpenPdfDb();
-      if (!db) return false;
-      return new Promise(resolve => {
-        try {
-          const tx = db.transaction('documents', 'readwrite');
-          tx.objectStore('documents').delete(key);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-          tx.onabort = () => resolve(false);
-        } catch {
-          resolve(false);
-        }
-      });
+      const [type, id, historyId] = key.split('|');
+      const config = CONFIG[type];
+      try {
+        const name = await storage.uploadDocument(id, type === 'Designation' ? 'designations' : 'qualifications',
+          historyId, blob);
+        const row = config.list().find((entry) => entry.Staff_ID === id && entry[config.idKey] === historyId);
+        if (row) row[config.doc] = name;
+        v34PdfCache.set(key, blob);
+        return true;
+      } catch {
+        v34PdfCache.delete(key);
+        return false;
+      }
     }
     function v34AcceptPdfSize(file, fileInput) {
       if (file.size >= V34_PDF_MAX_BYTES) {
@@ -2001,7 +1917,7 @@ export function mountPersonnelReference(root, storage) {
         v34PendingPdf.Qualification = null;
       }
     }
-    function v34HistorySaved(type) {
+    async function v34HistorySaved(type) {
       const picked = v34PendingPdf[type];
       if (!picked) return;
       const cfg = CONFIG[type],
@@ -2013,15 +1929,19 @@ export function mountPersonnelReference(root, storage) {
       if (mode !== 'view' && !v34PdfStagePrevious.has(key)) v34PdfStagePrevious.set(key, v34PdfCache.get(key) || null);
       v34PdfCache.set(key, picked.file);
       v34PdfStagedDeletes.delete(key);
-      if (mode === 'view') v34WritePdf(key, picked.file).then(ok => {
-        if (!ok) msg('History saved. This browser does not allow permanent local PDF storage; the preview will remain available until this page closes.');
-      });else v34PdfStaged.set(key, picked.file);
+      if (mode === 'view') {
+        const saved = await v34WritePdf(key, picked.file);
+        if (saved) renderHistoryPanel();
+        return saved;
+      }
+      v34PdfStaged.set(key, picked.file);
+      return true;
     }
     function v34HistoryDeleted(type, row) {
       const cfg = CONFIG[type],
         key = v34PdfKey(type, row.Staff_ID, row[cfg.idKey]);
       v34PdfStaged.delete(key);
-      if (mode === 'view') v34DeletePdf(key);else v34PdfStagedDeletes.add(key);
+      if (mode === 'view') v34PdfCache.delete(key);else v34PdfStagedDeletes.add(key);
     }
     function v34DiscardStaged() {
       for (const [key, previous] of v34PdfStagePrevious) {
@@ -2032,15 +1952,22 @@ export function mountPersonnelReference(root, storage) {
       v34PdfStagedDeletes.clear();
       v34ForgetPick();
     }
-    function v34CommitStaged() {
-      for (const key of v34PdfStagedDeletes) v34DeletePdf(key);
-      for (const [key, blob] of v34PdfStaged) v34WritePdf(key, blob).then(ok => {
-        if (!ok) msg('Personnel Profile saved. This browser could not store PDF contents permanently; preview remains available until this page closes.');
-      });
+    async function v34CommitStaged(originalId, saved) {
+      let success = true;
+      for (const key of v34PdfStagedDeletes) v34PdfCache.delete(key);
+      for (const [key, blob] of v34PdfStaged) {
+        const [type, id, historyId] = key.split('|');
+        const kind = type === 'Designation' ? 'designations' : 'qualifications';
+        const target = v34PdfKey(type, id === originalId ? saved.profile.Staff_ID : id,
+          saved.historyIds?.[kind]?.[historyId] ?? historyId);
+        if (!await v34WritePdf(target, blob)) success = false;
+        if (target !== key) v34PdfCache.delete(key);
+      }
       v34PdfStaged.clear();
       v34PdfStagePrevious.clear();
       v34PdfStagedDeletes.clear();
       v34ForgetPick();
+      return success;
     }
     let v34PreviewBlobUrl = null,
       v34PreviewRequest = 0,
@@ -2049,7 +1976,6 @@ export function mountPersonnelReference(root, storage) {
     cleanups.push(() => {
       v34ClosePreview();
       v34NewTabUrls.forEach(url => URL.revokeObjectURL(url));
-      v34PdfDbPromise?.then(db => db?.close());
     });
     function v34ClosePreview() {
       const overlay = $h('historyPdfOverlay'),
@@ -2086,14 +2012,14 @@ export function mountPersonnelReference(root, storage) {
       const recordId = isNew ? null : editing && v29EditAction === 'modify' ? v29EditId : chooseHistory(type)?.[cfg.idKey] || null;
       const picked = v34PendingPdf[type];
       let blob = picked && picked.staffId === id && (isNew || picked.historyId === recordId) ? picked.file : null;
-      if (!blob && recordId) blob = await v34StoredBlob(v34PdfKey(type, id, recordId));
+      if (!blob && recordId) blob = await v34StoredBlob(v34PdfKey(type, id, recordId), name);
       if (request !== v34PreviewRequest || overlay.hidden) return;
       if (!name) {
         notice.textContent = 'No PDF document has been loaded for this history entry.';
         return;
       }
       if (!blob) {
-        notice.textContent = 'The filename “' + name + '” is recorded, but the PDF contents are not available in this browser. Previous versions saved filenames only. Select Modify and upload the PDF again to enable preview.';
+        notice.textContent = 'The filename “' + name + '” is recorded, but its PDF file is unavailable. Select Modify and upload the PDF to enable preview.';
         return;
       }
       v34ActiveBlob = new Blob([blob], {
