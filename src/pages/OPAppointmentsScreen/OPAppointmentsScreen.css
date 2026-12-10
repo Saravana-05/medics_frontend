@@ -287,6 +287,14 @@
   margin: 8px;
 }
 
+.op-appointments-screen .opa-notes-tabs button[aria-pressed="true"] {
+  background: #dcebf8;
+}
+
+.op-appointments-screen .opa-notes-tabs button[aria-pressed="false"] {
+  background: #f7f9fb;
+}
+
 .op-appointments-screen .with-previous .opa-request-title {
   height: 42px;
 }
@@ -563,9 +571,24 @@
   color: #98a6b2;
 }
 
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-modify-button:enabled,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-modify-button:enabled {
+  background: #07858a;
+  border-color: #07858a;
+  color: #fff;
+  opacity: 1;
+}
+
 .op-appointments-screen .preliminary-checkup-app .opa-reported-actions button:nth-child(n+4):not(:disabled) {
   background: #217e85;
   border-color: #217e85;
+  color: #fff;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-cancel-button:enabled,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-cancel-button:enabled {
+  background: #07858a;
+  border-color: #07858a;
   color: #fff;
 }
 
@@ -957,11 +980,6 @@
 
 .opa-slot-edit-fields {
   display: contents;
-}
-
-.op-appointments-screen .slot-options-head button[aria-pressed="true"] {
-  background: #267447;
-  border-color: #1e633b;
 }
 
 .op-appointments-screen .slot-options-new .slot-structure-row button:disabled {
@@ -2328,4 +2346,54 @@
   .op-appointments-screen.opa-shared-shell.opa-appointment-reference:has(.opa-window) {
     padding: 18px 10px 0 24px;
   }
+}
+
+.op-appointments-screen .opa-booking-card:is([data-mode="lookup"], [data-mode="select"]) .opa-request-grid .opa-danger-select {
+  background: #f3f6fa;
+  border-color: #cbd5df;
+  color: #25374a;
+}
+
+.op-appointments-screen .preliminary-checkup-app[data-mode="selecting"] :is(.opa-invalid-select, .opa-patient-detail-grid select.danger) {
+  background: #f3f6fa;
+  border-color: #cbd5df;
+  color: #25374a;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-patient-detail-grid .opa-contact-preview {
+  min-width: 0;
+  padding: 5px 7px;
+  color: #25374a;
+  background: #f3f6fa;
+  border: 1px solid #d6dee5;
+  border-radius: 3px;
+  cursor: default;
+  overflow-wrap: anywhere;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-contact-preview.opa-address-box {
+  height: auto;
+  min-height: 35px;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-entry {
+  position: relative;
+  min-width: 560px;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-edit {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 62px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #25629e;
+}
+
+.op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-edit:disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
