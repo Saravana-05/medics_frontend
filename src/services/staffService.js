@@ -1,7 +1,5 @@
 // src/services/staffService.js
 import axios from 'axios';
-import { personnelMockData } from '../data/personnelMockData';
-import { normalizeAssignments } from '../data/personnelAssignments';
 import { API_BASE_URL } from '../config/apiConfig';
 
 // Get all staff members
@@ -126,52 +124,128 @@ export const deleteStaff = async (id) => {
   }
 };
 
-const PERSONNEL_STORAGE_KEY = "emedic.personnel.v1";
+const PERSONNEL_API = API_BASE_URL.replace(/\/+$/, "") + "/api/staff";
+const personnelApi = axios.create({ baseURL: PERSONNEL_API });
+const profileKey = "emedics-personnel-profile-crud-v1";
+const historyKey = "emedics-personnel-history-v1";
+const bundleKey = "emedics-personnel-transaction-v29";
 
-export function getPersonnelProfiles() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(PERSONNEL_STORAGE_KEY));
-    if (Array.isArray(stored)) return stored.map(normalizeAssignments);
-  } catch {
-    // The offline directory can still open if storage is unavailable.
-  }
-  return structuredClone(personnelMockData).map(normalizeAssignments);
+const workbookFields = {
+  email: "E-Mail",
+  care_of_phone_1: "Care_Of_Phone-1",
+  care_of_phone_2: "Care_Of_Phone-2",
+  course_long_name: "Course_LongName",
+  dob: "DOB",
+};
+
+function workbookRow(row) {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [
+    workbookFields[key] ?? key.split("_").map((part) => part === "id" ? "ID" : part[0].toUpperCase() + part.slice(1)).join("_"),
+    value ?? "",
+  ]));
 }
 
-export function savePersonnelProfile(profile, originalId) {
-  const profiles = getPersonnelProfiles();
-  const index = originalId ? profiles.findIndex(({ staffId }) => staffId === originalId) : -1;
-  if (originalId && index < 0) throw new Error("This personnel record is no longer available.");
-  if (profiles.some(({ staffId }, position) =>
-    position !== index && staffId.toLowerCase() === profile.staffId.toLowerCase())) {
-    throw new Error("This Staff ID is already in use.");
-  }
-  const normalized = normalizeAssignments(profile);
-  if (index < 0) profiles.push(normalized);
-  else profiles[index] = normalized;
-  localStorage.setItem(PERSONNEL_STORAGE_KEY, JSON.stringify(profiles));
-  return profiles;
+const apiFields = Object.fromEntries(Object.entries(workbookFields).map(([api, ui]) => [ui, api]));
+
+function apiRow(row) {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [apiFields[key] ?? key.toLowerCase(), value]));
 }
 
-export function deletePersonnelProfile(staffId) {
-  const profiles = getPersonnelProfiles().filter((profile) => profile.staffId !== staffId);
-  localStorage.setItem(PERSONNEL_STORAGE_KEY, JSON.stringify(profiles));
-  return profiles;
-}
-
-
-/** Offline repository for the reference workbook. A bundle write commits all
- * three workbook tables together. Older mirror keys stay within the workbook. */
-export function createPersonnelReferenceStorage(hospitalId) {
-  const scope = encodeURIComponent(hospitalId || "zodiac-demo");
-  const prefix = `emedic.personnel.workbook.${scope}.`;
+function workbookRecord(data) {
+  const { designation_history, qualification_history, history_id_map, revision, ...profile } = data;
   return {
-    documentDatabase: `${prefix}documents`,
+    profile: workbookRow(profile),
+    designations: designation_history.map(workbookRow),
+    qualifications: qualification_history.map(workbookRow),
+    historyIds: history_id_map,
+    revision,
+  };
+}
+
+personnelApi.interceptors.response.use(undefined, (error) => {
+  const detail = error.response?.data?.detail;
+  return Promise.reject(new Error(
+    typeof detail === "string" ? detail : "Personnel request failed. Check the backend and try again.",
+    { cause: error },
+  ));
+});
+
+export async function createPersonnelReferenceStorage(signal) {
+  const [{ data: directory }, { data: lookups }] = await Promise.all([
+    personnelApi.get("", { params: { include_hidden: true, include_history: true }, signal }),
+    personnelApi.get("/lookups", { signal }),
+  ]);
+  const records = directory.staff.map(workbookRecord);
+  const revisions = new Map(records.map((record) => [record.profile.Staff_ID, record.revision]));
+  const bundle = {
+    Staff_Profile: records.map((record) => record.profile),
+    Designation_History: records.flatMap((record) => record.designations),
+    Qualification_History: records.flatMap((record) => record.qualifications),
+  };
+
+  return {
+    lookups,
     getItem(key) {
-      return localStorage.getItem(prefix + key);
+      if (key === profileKey) return JSON.stringify(bundle.Staff_Profile);
+      if (key === historyKey || key === bundleKey) return JSON.stringify(bundle);
+      return null;
     },
-    setItem(key, value) {
-      localStorage.setItem(prefix + key, value);
+    setItem() {
+      // The reference controller's initialization mirrors are in memory only.
+    },
+    async save(profile, designations, qualifications) {
+      const id = profile.Staff_ID;
+      const values = apiRow(profile);
+      if (profile.Photo) delete values.photo;
+      else values.photo = null;
+      const payload = {
+        ...values,
+        designation_history: designations.map(apiRow),
+        qualification_history: qualifications.map(apiRow),
+        expected_revision: revisions.get(id),
+      };
+      const { data } = revisions.has(id)
+        ? await personnelApi.put("/" + encodeURIComponent(id), payload)
+        : await personnelApi.post("", payload);
+      const result = workbookRecord(data);
+      revisions.set(data.staff_id, data.revision);
+      if (profile.Photo?.startsWith("data:image/")) {
+        try {
+          const image = await fetch(profile.Photo).then((response) => response.blob());
+          const form = new FormData();
+          form.append("file", image, "photo");
+          const { data: uploaded } = await personnelApi.post("/" + encodeURIComponent(data.staff_id) + "/photo", form);
+          result.profile.Photo = uploaded.photo;
+          revisions.set(data.staff_id, uploaded.revision);
+        } catch (failure) {
+          result.attachmentError = "Profile saved. Photo upload failed: " + failure.message;
+        }
+      }
+      return result;
+    },
+    async hide(id) {
+      await personnelApi.delete("/" + encodeURIComponent(id));
+      const { data } = await personnelApi.get("/" + encodeURIComponent(id));
+      revisions.set(id, data.revision);
+      return workbookRecord(data);
+    },
+    photoUrl(id) {
+      return PERSONNEL_API + "/" + encodeURIComponent(id) + "/photo";
+    },
+    async uploadDocument(id, kind, historyId, file) {
+      const form = new FormData();
+      form.append("kind", kind);
+      form.append("history_id", historyId);
+      form.append("file", file, file.name || "document.pdf");
+      const { data } = await personnelApi.post("/" + encodeURIComponent(id) + "/documents", form);
+      revisions.set(id, data.revision);
+      return data.filename;
+    },
+    async readDocument(id, name) {
+      const { data } = await personnelApi.get(
+        "/" + encodeURIComponent(id) + "/documents/" + encodeURIComponent(name), { responseType: "blob" },
+      );
+      return data;
     },
   };
 }
