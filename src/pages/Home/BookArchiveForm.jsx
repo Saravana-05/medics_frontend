@@ -101,22 +101,28 @@ export default function BookArchiveForm({ mode, onDismiss }) {
       "Overwrite the open book for " + active.company_name + " with this backup? Changes made since the backup will be lost."
     )) return;
 
-    if (create && !window.confirm(
-      "Restore " + selectedBook.company_name + " (" + selectedBook.financial_year + ", " + selectedBook.book_code
-      + ")? This replaces only the selected financial year's files if they already exist."
-    )) return;
-
     setBusy(true);
     setError("");
     setMessage("");
     try {
       if (create) {
-        const restored = await restoreCreateBook({
+        const selection = {
           mode: browsed?.mode ?? selectedBook.mode,
           backupZipPath: selectedBook.backup_zip_path,
           bookCode: selectedBook.book_code,
           tempToken: browsed?.temp_token,
-        });
+        };
+        let restored;
+        try {
+          restored = await restoreCreateBook(selection);
+        } catch (failure) {
+          if (failure.conflictType !== "overwrite_required") throw failure;
+          if (!window.confirm(
+            "Overwrite " + selectedBook.company_name + " (" + selectedBook.financial_year + ", "
+            + selectedBook.book_code + ")? Changes made since the backup will be lost."
+          )) return;
+          restored = await restoreCreateBook({ ...selection, confirmOverwrite: true });
+        }
         if (browsed) clearSelection();
         setMessage(restored.company_name + " (" + restored.book_code + ") is available in Open Books.");
       } else if (mode === "restore") {
@@ -138,7 +144,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
   }
 
   return (
-    <section className="space-y-4 p-6">
+    <section className="space-y-4 bg-white p-6">
       <h1 className="text-xl font-bold">{title}</h1>
       <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
         {create && (

@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Building2, Calendar, Hash, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
+import { Building2, Calendar, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
 import { registerHospital } from "../../services/hospitalRegistry";
-import { createBook, openBook } from "../../services/bookService";
+import { createBook } from "../../services/bookService";
 
 const FIELD_CLASS = "w-full pl-9 pr-3 py-2.5 rounded-lg text-sm outline-none border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-300 transition-colors";
 
@@ -15,14 +15,16 @@ function Field({ icon: Icon, ...props }) {
   );
 }
 
-export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
+export default function CreateHospital({ onDismiss } = {}) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const showRegistrationFields = searchParams.get("mode") === "registration";
   const [form, setForm] = useState({ hospitalName: "", address: "", phone: "", adminName: "", username: "", password: "", confirmPassword: "" });
   const [financialYear, setFinancialYear] = useState("");
-  const [shortCode, setShortCode] = useState("");
+  const [startDateOverride, setStartDateOverride] = useState(null);
+  const defaultStartDate = /^\d{4}-\d{4}$/.test(financialYear.trim()) ? financialYear.trim().slice(0, 4) + "-04-01" : "";
+  const startDate = startDateOverride ?? defaultStartDate;
   const [error, setError] = useState("");
   const [createdBookCode, setCreatedBookCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,8 +38,8 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
     if (showRegistrationFields) {
       if (form.password !== form.confirmPassword) { setError("Passwords do not match."); return; }
       if (form.password.length < 6) { setError("Password must be at least 6 characters."); return; }
-    } else if (![financialYear, form.hospitalName, shortCode].every(value => value.trim())) {
-      setError("Fill in Financial Year, Hospital / Company Name, and Company Code.");
+    } else if (![financialYear, form.hospitalName].every(value => value.trim())) {
+      setError("Fill in Financial Year and Hospital / Company Name.");
       return;
     }
 
@@ -50,7 +52,7 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
         if (!result.ok) { setError(result.error); return; }
         navigate("/", { state: { registeredUsername: form.username } });
       } else {
-        const result = await createBook({ financialYear, hospitalName: form.hospitalName, shortCode });
+        const result = await createBook({ financialYear, hospitalName: form.hospitalName, startDate });
         setCreatedBookCode(result.book_code);
       }
     } catch (submitError) {
@@ -61,29 +63,10 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
     }
   };
 
-  async function openCreatedBook() {
-    setError("");
-    setSubmitting(true);
-    try {
-      await openBook(createdBookCode);
-      if (onDismiss) onDismiss();
-      else navigate(state?.fromMainMenu ? "/main-menu-2" : "/company-books", { state });
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
     <div className={onDismiss ? "flex justify-center px-4 py-5" : "min-h-screen flex items-center justify-center bg-[#f4f6f9] px-4 py-10"}>
       <div className="w-full max-w-md">
-        {onDismiss ? (
-          <button type="button" onClick={onDismiss}
-            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700">
-            <ArrowLeft size={15} /> Back to Main Menu
-          </button>
-        ) : (
+        {showRegistrationFields && !onDismiss && (
           <Link to={state?.fromMainMenu ? "/main-menu-2" : "/"}
             className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-700">
             <ArrowLeft size={15} /> {state?.fromMainMenu ? "Back to Main Menu" : "Back to Login"}
@@ -91,15 +74,15 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
         )}
 
         <div className="rounded-2xl bg-white shadow-sm border border-slate-100 p-6 sm:p-8">
-          <div className="flex items-center gap-3 mb-1">
+          {showRegistrationFields ? <div className="flex items-center gap-3 mb-1">
             <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 40, height: 40, background: "linear-gradient(135deg, #2563eb, #0ea5e9)" }}>
               <Cross size={20} color="white" strokeWidth={2.5} />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-800 leading-tight">{onDismiss ? "Create a New Book" : "Create New Hospital"}</h1>
+              <h1 className="text-lg font-bold text-slate-800 leading-tight">Create New Hospital</h1>
               <p className="text-xs text-slate-400">Register your hospital on Medix HMS</p>
             </div>
-          </div>
+          </div> : <h1 className="text-xl font-bold text-slate-900">Create a New Book</h1>}
 
           <form onSubmit={handleSubmit} onChange={() => setCreatedBookCode("")} aria-busy={submitting} className="flex flex-col gap-3.5 mt-6">
             <div>
@@ -109,14 +92,14 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
             {!showRegistrationFields && (
               <div>
                 <label htmlFor="financial-year" className="text-xs font-semibold text-slate-600 mb-1 block">Financial Year *</label>
-                <Field id="financial-year" icon={Calendar} type="text" placeholder="e.g. 2025-2026" value={financialYear} onChange={(event) => setFinancialYear(event.target.value)} disabled={submitting} required />
+                <Field id="financial-year" icon={Calendar} type="text" placeholder="e.g. 2025-2026" value={financialYear} onChange={(event) => { setFinancialYear(event.target.value); setStartDateOverride(null); }} disabled={submitting} required />
               </div>
             )}
 
             {!showRegistrationFields && (
               <div>
-                <label htmlFor="short-code" className="text-xs font-semibold text-slate-600 mb-1 block">Company Code *</label>
-                <Field id="short-code" icon={Hash} type="text" inputMode="numeric" pattern="[0-9]+" placeholder="e.g. 002" value={shortCode} onChange={(event) => setShortCode(event.target.value)} disabled={submitting} required />
+                <label htmlFor="start-date" className="text-xs font-semibold text-slate-600 mb-1 block">Start Date</label>
+                <Field id="start-date" icon={Calendar} type="date" value={startDate} onChange={(event) => setStartDateOverride(event.target.value)} disabled={submitting} />
               </div>
             )}
 
@@ -170,26 +153,15 @@ export default function CreateHospital({ onDismiss, onManageBooks } = {}) {
               {submitting ? "Creating…" : showRegistrationFields ? "Create Hospital & Continue" : "Submit"}
             </button>
 
-            {!showRegistrationFields && createdBookCode && (
-              <button type="button" disabled={submitting} onClick={openCreatedBook}
-                className="rounded-lg border border-blue-200 py-2.5 text-sm font-semibold text-blue-700 disabled:opacity-50">
-                Open Created Book
+            {!showRegistrationFields && (onDismiss ? (
+              <button type="button" onClick={onDismiss} disabled={submitting} className="rounded-lg border border-slate-300 py-2 text-sm">
+                Close
               </button>
-            )}
+            ) : (
+              <Link to={state?.fromMainMenu ? "/main-menu-2" : "/"} className="rounded-lg border border-slate-300 py-2 text-center text-sm">Close</Link>
+            ))}
 
-            {!showRegistrationFields && (
-              onManageBooks ? (
-                <button type="button" onClick={onManageBooks} className="text-sm font-semibold text-blue-700 hover:underline">
-                  Open or manage company books
-                </button>
-              ) : (
-                <Link to="/company-books" state={state} className="text-center text-sm font-semibold text-blue-700 hover:underline">
-                  Open or manage company books
-                </Link>
-              )
-            )}
-
-            {!onDismiss && (
+            {showRegistrationFields && !onDismiss && (
               <p className="text-center text-xs text-slate-400 mt-1">
                 Already registered? <Link to="/" className="font-semibold hover:underline" style={{ color: "var(--color-primary)" }}>Login instead</Link>
               </p>

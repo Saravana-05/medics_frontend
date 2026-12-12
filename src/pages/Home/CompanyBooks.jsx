@@ -50,7 +50,8 @@ export default function CompanyBooks({ onDismiss } = {}) {
   return (
     <div className={onDismiss ? "" : "min-h-screen bg-slate-100 px-4 py-10"}>
       <section className="mx-auto max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
-        <nav className="flex flex-wrap gap-4 text-sm font-semibold text-blue-700">
+        <h1 className="mb-3 text-xl font-bold text-slate-900">Open Books</h1>
+        <nav className="mb-5 flex flex-wrap gap-4 text-sm font-semibold text-blue-700">
           {onDismiss ? (
             <button type="button" onClick={onDismiss}>Back to Main Menu</button>
           ) : (
@@ -60,7 +61,6 @@ export default function CompanyBooks({ onDismiss } = {}) {
           )}
 
         </nav>
-        <h1 className="my-5 text-xl font-bold text-slate-900">Open Books</h1>
         {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
         {!books && !error && <p role="status">Loading companies…</p>}
         {books?.length === 0 && <p>No companies available.</p>}

@@ -25,7 +25,7 @@ const shortcuts = [
   { number: "09", label: "Referrals", color: "#547795" },
 ];
 
-function BookDialog({ mode, onClose, onSwitch }) {
+function BookDialog({ mode, onClose }) {
   const create = mode === "create";
   const archiveTitle = archiveTitles[mode];
   const dialog = useRef(null);
@@ -44,7 +44,7 @@ function BookDialog({ mode, onClose, onSwitch }) {
         onClose();
       }}>
       {archiveTitle && <BookArchiveForm key={mode} mode={mode} onDismiss={onClose} />}
-      {create && <CreateHospital onDismiss={onClose} onManageBooks={() => onSwitch("open")} />}
+      {create && <CreateHospital onDismiss={onClose} />}
       {mode === "open" && <CompanyBooks onDismiss={onClose} />}
     </dialog>
   );
@@ -99,7 +99,7 @@ export default function MainMenu2({ onLogout }) {
         </section>
       </div>
       {["open", "create", ...Object.keys(archiveTitles)].includes(bookDialog) && (
-        <BookDialog mode={bookDialog} onClose={() => showBookDialog(null)} onSwitch={showBookDialog} />
+        <BookDialog mode={bookDialog} onClose={() => showBookDialog(null)} />
       )}
     </main>
   );

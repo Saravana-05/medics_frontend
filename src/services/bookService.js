@@ -44,6 +44,11 @@ booksApi.interceptors.request.use((config) => {
 booksApi.interceptors.response.use(undefined, (error) => {
   if (axios.isCancel(error)) throw error;
   const detail = error.response?.data?.detail;
+  if (error.response?.status === 409 && detail?.conflict_type === "overwrite_required") {
+    const conflict = new Error("The existing book requires overwrite confirmation.", { cause: error });
+    conflict.conflictType = detail.conflict_type;
+    throw conflict;
+  }
   if (typeof detail === "string" && detail) throw new Error(detail, { cause: error });
   if (Array.isArray(detail) && detail.length) {
     throw new Error(detail.map(({ loc, msg }) => {
@@ -61,11 +66,11 @@ export async function getBooks(signal) {
   return data;
 }
 
-export async function createBook({ financialYear, hospitalName, shortCode }) {
+export async function createBook({ financialYear, hospitalName, startDate }) {
   const { data } = await booksApi.post("/create", {
     financial_year: financialYear.trim(),
     company_name: hospitalName.trim(),
-    short_code: shortCode.trim(),
+    start_date: startDate || null,
   });
   return data;
 }
@@ -134,8 +139,8 @@ export async function inspectBackup(file) {
   return data;
 }
 
-export async function restoreCreateBook({ mode, backupZipPath, bookCode, tempToken }) {
+export async function restoreCreateBook({ mode, backupZipPath, bookCode, tempToken, confirmOverwrite = false }) {
   const source = tempToken ? { temp_token: tempToken } : { backup_zip_path: backupZipPath };
-  const { data } = await booksApi.post("/restore-create", { mode, ...source, book_code: bookCode });
+  const { data } = await booksApi.post("/restore-create", { mode, ...source, book_code: bookCode, confirm_overwrite: confirmOverwrite });
   return data;
 }
