@@ -3,6 +3,7 @@ import { ArrowLeft, Check, GripVertical, MoreHorizontal, Pencil, Plus, RotateCcw
 import { useNavigate } from "react-router-dom";
 import appointmentMock from "../../data/opAppointmentMock.json";
 import "./OPAppointmentsScreen.css";
+import { API_BASE_URL } from "../../config/apiConfig";
 
 const TABS = appointmentMock.tabs;
 const APPOINTMENT_SESSIONS = [1, 2, 3, 4, 5].map(number => `Session ${number}`);
@@ -34,7 +35,6 @@ const CHECKUP_PATIENT_PROFILES = {
   "Priya Nair": { gender: "Female", stage: "Adult", blood: "A+", dob: "31/01/1995", age: "31y", phone: "9001793202", attendant: "Suresh Nair", relationship: "Husband", attendantPhone: "9102519602", address: "44/2, Salai Road\nWoraiyur, Tiruchirappalli - 620003", initials: "PN" },
   "Aditya Verma": { gender: "Male", stage: "Adult", blood: "B+", dob: "18/02/1994", age: "32y", phone: "9001793211", attendant: "Anitha Verma", relationship: "Wife", attendantPhone: "9102519611", address: "21, Gandhi Road\nAnna Nagar, Chennai - 600040", initials: "AV" },
 };
-const HTML_APPOINTMENT_SLOTS = appointmentMock.appointmentSlots;
 const PREVIOUS_VISITS = appointmentMock.previousVisits;
 const REPORTED_TIME_BY_TOKEN = {
   1: ["08:55 AM", "09:00 AM"],
@@ -223,7 +223,7 @@ function PatientMasterInfo({ patient }) {
   );
 }
 
-function PatientConfirmationBlock({ patient, patientChoices, slotOptions, selectedToken, onPatientChange, onSlotChange, disabled, isLookup }) {
+function PatientConfirmationBlock({ patient, patientChoices, slotOptions, selectedToken, onPatientChange, onSlotChange, disabled, isLookup, editing, onDetailsChange }) {
   if (!patient) return (
     <>
       <label>Patient</label>
@@ -259,14 +259,14 @@ function PatientConfirmationBlock({ patient, patientChoices, slotOptions, select
       </select>
       <label className="opa-phone-msg-label">Phone-Msg</label>
       <div className="opa-inline-pair opa-phone-msg-pair">
-        <input value={patient.phone ?? ""} readOnly />
-        <select value={patient.messageType ?? ""} disabled><option value=""></option><option>Phone</option><option>WApp</option></select>
+        <input aria-label="Patient phone" value={patient.phone ?? ""} readOnly={!editing} onChange={event => onDetailsChange("phone", event.target.value)} />
+        <select aria-label="Patient message method" value={patient.messageType ?? ""} disabled={!editing} onChange={event => onDetailsChange("messageType", event.target.value)}><option value=""></option><option>Phone</option><option>WApp</option></select>
       </div>
       <div className="opa-patient-photo-card">
         <PatientPortrait patient={patient} />
         <strong>{patient.name}</strong>
       </div>
-      <textarea className="opa-master-address" value={patient.address ?? ""} readOnly />
+      {editing ? <textarea className="opa-master-address" aria-label="Patient address" value={patient.address ?? ""} onChange={event => onDetailsChange("address", event.target.value)} /> : <div className="opa-master-address" aria-label="Patient address">{patient.address ?? ""}</div>}
     </>
   );
 }
@@ -372,16 +372,31 @@ function PreviousInformationExact({ patient }) {
 function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSlots, selectedToken, setSelectedToken, structures, confirmAppointment }) {
   const [mode, setMode] = useState(() => booking.status === "booked" ? "select" : "idle");
   const [additionalOpen, setAdditionalOpen] = useState(false);
+  const [showPreviousNotes, setShowPreviousNotes] = useState(false);
+  const slotRequest = useRef(null);
+  const [bookingPending, setBookingPending] = useState(false);
+  const [bookingError, setBookingError] = useState("");
+  const [slotLoading, setSlotLoading] = useState(false);
+  const [slotError, setSlotError] = useState("");
+  useEffect(() => () => slotRequest.current?.abort(), []);
+  const clearSlotRequest = () => {
+    slotRequest.current?.abort();
+    setSlotLoading(false);
+    setSlotError("");
+  };
   const doctorSelectRef = useRef(null);
   const requestStaffRef = useRef(null);
   const canEdit = mode === "new" || mode === "modify";
   const isLookup = mode === "lookup";
-  const canChooseSchedule = canEdit || isLookup;
+  const canChooseSchedule = (canEdit || isLookup) && !bookingPending;
   useEffect(() => {
     if (isLookup) doctorSelectRef.current?.focus({ preventScroll: true });
     if (mode === "new") requestStaffRef.current?.focus({ preventScroll: true });
   }, [isLookup, mode]);
   const selectedSlot = slots.find(slot => slot.token === Number(selectedToken));
+  const canModify = (isLookup || mode === "select") && Boolean(
+    booking.doctor && selectedSlot?.patient && !bookingPending
+  );
   const requestDate = booking.requestedAt
     ? `${bookingDateDisplay(booking.requestedAt)} ${new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" }).format(new Date(booking.requestedAt))}`
     : "";
@@ -394,6 +409,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       ...CHECKUP_PATIENT_PROFILES[slot.patient],
       ...appointmentMock.appointmentPatientProfiles[slot.patient],
       ...profile,
+      ...slot.contact,
       id: `slot-${slot.token}`,
       name: slot.patient,
       label: `${slot.patient} (${slot.token} - ${slot.time})`,
@@ -409,24 +425,39 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   const updateBooking = patch => {
     setBooking(current => ({ ...current, ...patch }));
   };
-  const buildSlotsForDoctor = doctor => {
-    if (!doctor) return [];
-    if (doctor === "Dr. Anand") return HTML_APPOINTMENT_SLOTS.map(slot => ({ ...slot }));
-    const template = structures.find(item => item.doctor === doctor) || { doctor, ...DOCTOR_TEMPLATES[doctor], slots: makeSlots(DOCTOR_TEMPLATES[doctor]) };
-    return (template.slots?.length ? template.slots : makeSlots(template)).map(slot => ({
-      ...slot,
-      time: compactTime(slot.time),
-      status: String(slot.status || "free").toLowerCase(),
-      statusLabel: String(slot.status || "free").replace(/^\w/, char => char.toUpperCase()),
-    }));
-  };
-  const loadSlotsIfReady = ({ doctor = booking.doctor, date = booking.date } = {}) => {
-    if (!doctor || !date) {
-      setSlots([]);
-      setSelectedToken("");
+  const loadSlotsIfReady = async ({ doctor = booking.doctor, date = booking.date } = {}) => {
+    clearSlotRequest();
+    setSlots([]);
+    setSelectedToken("");
+    if (!doctor || !date) return;
+
+    const controller = new AbortController();
+    slotRequest.current = controller;
+    setSlotLoading(true);
+    let nextSlots;
+    try {
+      const query = new URLSearchParams({ doctor, appointment_date: date });
+      const response = await fetch(`${API_BASE_URL}/api/v1/op-appointments/slots?${query}`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("Unable to load appointment slots.");
+      const { slots: apiSlots, source } = await response.json();
+      if (controller.signal.aborted) return;
+      const template = structures.find(item => item.doctor === doctor);
+      const builtIn = createBuiltInStructures().find(item => item.id === template?.id);
+      const customized = source !== "assigned+bookings" && doctor !== "Dr. Anand" && template
+        && JSON.stringify(template) !== JSON.stringify(builtIn);
+      nextSlots = customized ? template.slots.map(slot => ({
+        ...slot,
+        time: compactTime(slot.time),
+        statusLabel: String(slot.status || "free").replace(/^\w/, char => char.toUpperCase()),
+      })) : apiSlots;
+    } catch {
+      if (!controller.signal.aborted) setSlotError("Unable to load appointment slots. Try again.");
       return;
+    } finally {
+      if (!controller.signal.aborted) setSlotLoading(false);
     }
-    const nextSlots = buildSlotsForDoctor(doctor);
     setSlots(nextSlots);
     if (mode === "lookup") {
       setSelectedToken("");
@@ -440,6 +471,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     setBooking(current => ({ ...current, doctor, date, token: firstFree?.token || "", time: firstFree?.time || "" }));
   };
   const startNew = () => {
+    clearSlotRequest();
     const initial = createAppointmentDraft();
     setMode("new");
     setSelectedToken("");
@@ -456,28 +488,52 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       token: "",
       time: "",
       status: "draft",
+      bookingId: null,
     }));
   };
   const startSelect = () => {
+    clearSlotRequest();
     setMode("lookup");
-    setBooking(current => ({ ...current, doctor: "", date: "", requestedAt: "", requestStaff: "", requestHow: "", token: "", time: "" }));
+    setBooking(current => ({ ...current, doctor: "", date: "", bookingId: null, requestedAt: "", requestStaff: "", requestHow: "", token: "", time: "" }));
     setSlots([]);
     setSelectedToken("");
     setPatient(null);
   };
   const startModify = () => {
-    if (!selectedSlot) {
-      return;
-    }
+    if (!canModify) return;
+    updateBooking({ bookingId: selectedSlot.bookingId ?? null });
     setMode("modify");
   };
+  const sendBookingAction = async (path, payload) => {
+    setBookingError("");
+    setBookingPending(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/op-appointments/bookings${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "Check the appointment details.");
+      }
+      return result;
+    } catch (error) {
+      setBookingError(error.message || "The appointment request failed.");
+      return null;
+    } finally {
+      setBookingPending(false);
+    }
+  };
   const cancel = () => {
+    setBookingError("");
+    clearSlotRequest();
     setMode("idle");
     setSlots([]);
     setSelectedToken("");
     setPatient(null);
     setAdditionalOpen(false);
-    setBooking(current => ({ ...current, ...createInitialBooking(), requestStaff: "" }));
+    setBooking(current => ({ ...current, ...createInitialBooking(), requestStaff: "", bookingId: null }));
   };
   const addSlots = () => {
     loadSlotsIfReady();
@@ -493,26 +549,29 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       time: slot.time,
       ...(isLookup && {
         requestedAt: slotPatient?.requestedAt ?? "",
-        requestStaff: slotPatient ? current.staff : "",
-        requestHow: slotPatient ? "Direct" : "",
+        requestStaff: slotPatient?.requestStaff ?? "",
+        requestHow: slotPatient?.requestHow ?? "",
       }),
     }));
   };
-  const updateSlotAction = (slot, action) => {
-    if (!slot) return;
+  const updateSlotAction = async (slot, action) => {
+    if (!slot || bookingPending) return;
     if (action === "edit") {
       if (!["break", "block", "hold", "unavailable", "cancelled", "absent"].includes(slot.status)) {
         selectSlot(slot);
-        setMode("modify");
       }
       return;
     }
     const releasePatient = slot.patient && (action === "cancelled" || action === "absent");
     if (releasePatient) {
+      if (action === "cancelled" && slot.bookingId) {
+        const result = await sendBookingAction("/cancel", { booking_id: slot.bookingId });
+        if (!result) return;
+      }
       const time = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date());
       const entry = { time, patient: slot.patient, status: action === "cancelled" ? "Cancelled" : "Absent" };
       setSlots(current => current.map(item => item.token === slot.token
-        ? { ...item, status: "free", statusLabel: "Free", patient: "", history: [...(item.history || []), entry] }
+        ? { ...item, status: "free", statusLabel: "Free", patient: "", bookingId: null, contact: undefined, history: [...(item.history || []), entry] }
         : item));
       return;
     }
@@ -546,30 +605,47 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       setBooking(current => ({ ...current, token: preferredSlot.token, time: preferredSlot.time }));
     }
   };
-  const save = () => {
-    if (!booking.doctor || !booking.date || !selectedSlot) {
+  const save = async () => {
+    const patientName = patient?.name || selectedSlot?.patient;
+    if (!booking.doctor || !booking.date || !selectedSlot || !patientName) {
+      setBookingError("Select a doctor, date, patient, and slot before saving.");
       return;
     }
-    const patientName = patient?.name || "New Patient";
-    setSlots(current => current.map(slot => slot.token === selectedSlot.token ? { ...slot, status: "booked", statusLabel: "Booked", patient: patientName } : slot));
-    setBooking(current => ({ ...current, token: selectedSlot.token, time: selectedSlot.time, status: "booked" }));
+    const contact = { phone: patient?.phone ?? "", messageType: patient?.messageType ?? "", address: patient?.address ?? "" };
+    const result = await sendBookingAction("", {
+      contact,
+      booking_id: mode === "modify" ? booking.bookingId : null,
+      doctor: booking.doctor,
+      appointment_date: booking.date,
+      token: selectedSlot.token,
+      slot_time: selectedSlot.time,
+      patient_name: patientName,
+    });
+    if (!result) return;
+    setSlots(current => current.map(slot => slot.token === selectedSlot.token
+      ? { ...slot, status: "booked", statusLabel: "Booked", patient: patientName, bookingId: result.bookingId, contact }
+      : slot));
     setMode("select");
-    confirmAppointment?.({ token: selectedSlot.token, time: selectedSlot.time, status: "booked" });
+    confirmAppointment?.({ token: selectedSlot.token, time: selectedSlot.time, bookingId: result.bookingId });
   };
   return (
     <div className={`opa-appointment-flow ${showPatientFlow ? "with-previous" : showSlots ? "" : isLookup ? "lookup-pending" : "booking-only"}`}>
-      <section className="opa-booking-card">
+      <section className="opa-booking-card" data-mode={mode}>
         <div className="opa-booking-head">
           <h2>Booking</h2>
           <div className="opa-booking-actions">
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode !== "idle"}>New</button>
             <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-            <button type="button" onClick={startModify} disabled={!selectedSlot || mode === "modify"}>Modify</button>
-            <button type="button" onClick={cancel} disabled={mode === "idle"}>Cancel</button>
-            <button type="button" onClick={save} disabled={!canEdit}>Save</button>
+            <button type="button" className="opa-modify-button" aria-pressed={mode === "modify"} onClick={startModify} disabled={!canModify}>Modify</button>
+            <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || bookingPending}>Cancel</button>
+            <button type="button" onClick={save} disabled={!canEdit || bookingPending}>Save</button>
             <button type="button" className="add" title="Add" aria-label="Add appointment slots" onClick={addSlots}><Plus size={15} /></button>
           </div>
         </div>
+        {bookingPending && <p role="status">Updating appointment…</p>}
+        {bookingError && <p role="alert">{bookingError}</p>}
+        {slotLoading && <p role="status">Loading appointment slots…</p>}
+        {slotError && <p role="alert">{slotError} <button type="button" onClick={addSlots}>Retry</button></p>}
         <div className="opa-request-box">
           <div className="opa-request-title">
             <strong>Request</strong>
@@ -621,6 +697,8 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
                 slotOptions={slotOptions}
                 selectedToken={selectedToken}
                 disabled={!canChooseSchedule}
+                editing={canEdit}
+                onDetailsChange={(field, value) => setPatient(current => ({ ...current, [field]: value }))}
                 onPatientChange={event => selectPatient(event.target.value)}
                 onSlotChange={event => selectSlot(slots.find(slot => slot.token === Number(event.target.value)))}
               />
@@ -632,18 +710,26 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
             <div className="opa-reporting-box">
               <div className="opa-reporting-head"><strong>Reporting</strong><select aria-label="Reporting staff" disabled><option>{booking.requestStaff}</option></select></div>
               <div className="opa-reporting-row">
-                <label>Reported Time</label>{isLookup ? <input value={reportedTime} readOnly /> : <input type="time" step="1" />}<button type="button" disabled={isLookup}>&lt;None&gt;</button>
-                <label>Report How</label><select value={(isLookup ? patient?.reportHow : booking.reportHow) || "<None>"} onChange={event => updateBooking({ reportHow: event.target.value })} disabled={isLookup}><option>&lt;None&gt;</option><option>In Time</option><option>Early</option><option>Late</option></select>
+                <label>Reported Time</label>{canEdit ? <input type="time" step="1" /> : <input value={reportedTime} readOnly />}<button type="button" disabled={!canEdit}>&lt;None&gt;</button>
+                <label>Report How</label><select value={(isLookup ? patient?.reportHow : booking.reportHow) || "<None>"} onChange={event => updateBooking({ reportHow: event.target.value })} disabled={!canEdit}><option>&lt;None&gt;</option><option>In Time</option><option>Early</option><option>Late</option></select>
               </div>
             </div>
             <div className="opa-additional-box">
               <label><input type="checkbox" checked={additionalOpen} onChange={event => setAdditionalOpen(event.target.checked)} /> Additional Information</label>
               {additionalOpen && (
-                <div className="opa-additional-body">
-                  <label>Attendant</label><input />
-                  <label>Relationship</label><input />
-                  <label>Phone-Msg</label><div className="opa-inline-pair"><input /><select><option></option><option>Phone</option><option>WApp</option></select></div>
-                  <div className="opa-notes-tabs"><button type="button">Notes</button><button type="button">Previous Notes</button><textarea readOnly /></div>
+                <div className="opa-additional-body" key={patient.id}>
+                  <label htmlFor="opa-booking-attendant">Attendant</label><input id="opa-booking-attendant" defaultValue={patient.attendant ?? ""} readOnly={!canEdit} />
+                  <label htmlFor="opa-booking-relationship">Relationship</label><input id="opa-booking-relationship" defaultValue={patient.relationship ?? ""} readOnly={!canEdit} />
+                  <label htmlFor="opa-booking-attendant-phone">Phone-Msg</label>
+                  <div className="opa-inline-pair">
+                    <input id="opa-booking-attendant-phone" defaultValue={patient.attendantPhone ?? ""} readOnly={!canEdit} />
+                    <select aria-label="Attendant message method" defaultValue={patient.attendantMsgType ?? ""} disabled={!canEdit}><option value=""></option><option>Phone</option><option>WApp</option></select>
+                  </div>
+                  <div className="opa-notes-tabs">
+                    <button type="button" aria-pressed={!showPreviousNotes} onClick={() => setShowPreviousNotes(false)}>Notes</button>
+                    <button type="button" aria-pressed={showPreviousNotes} onClick={() => setShowPreviousNotes(true)}>Previous Notes</button>
+                    <textarea aria-label={showPreviousNotes ? "Previous Notes" : "Notes"} value={showPreviousNotes ? patient.previousNotes ?? "" : isLookup && selectedSlot ? `Appointment confirmed: ${dateForDisplay(booking.date).replaceAll("-", "/")} ${selectedSlot.time}` : ""} readOnly />
+                  </div>
                 </div>
               )}
             </div>
@@ -688,6 +774,11 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
   ];
   const makeInitialPrelim = name => ({
     whatFor: "New Instance", priority: "Normal", billing: "Self", referral: "<None>", pregnancy: false,
+    contact: {
+      phone: "", phoneMethod: name ? "Phone" : "", attendant: "", relationship: "",
+      attendantPhone: "", attendantMethod: name ? "WApp" : "", address: "",
+      ...CHECKUP_PATIENT_PROFILES[name],
+    },
     pregnancyStatus: "", notes: name ? `${name} reported for preliminary checkup.` : "",
     complaint: name ? "Fever with body pain" : "", observation: name ? "Vitals stable on reporting" : "",
     vitals: {
@@ -700,12 +791,77 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     },
   });
   const [mode, setMode] = useState("idle");
-  const [rows, setRows] = useState(() => seedPatients.map(row => ({ ...row, prelim: makeInitialPrelim(row.patient) })));
+  const [rows, setRows] = useState([]);
   const [selectedToken, setSelectedToken] = useState("");
   const [draft, setDraft] = useState(makeInitialPrelim);
-  const [savedMessage, setSavedMessage] = useState("");
 
   const [doctor, setDoctor] = useState("");
+  const [appointmentDay] = useState(() => createInitialBooking().date);
+  const [pending, setPending] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [options, setOptions] = useState(null);
+  const [optionsError, setOptionsError] = useState("");
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
+  const checkupFormOpen = mode !== "idle";
+
+  useEffect(() => {
+    if (!checkupFormOpen) return;
+    const controller = new AbortController();
+    setOptions(null);
+    setOptionsError("");
+    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups/options", { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load doctors and medic staff.");
+        const choices = await response.json();
+        if (!controller.signal.aborted) setOptions(choices);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setOptionsError(error.message);
+      });
+    return () => controller.abort();
+  }, [checkupFormOpen, optionsAttempt]);
+
+  useEffect(() => {
+    setRows([]);
+    setApiError("");
+    if (!checkupFormOpen || !doctor) {
+      setPending(false);
+      return;
+    }
+    const controller = new AbortController();
+    setPending(true);
+    const query = new URLSearchParams({ doctor, appointment_date: appointmentDay });
+    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups?" + query, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load preliminary checkups.");
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+        setRows(result.slots.map(slot => {
+          const original = doctor === "Dr. Anand"
+            ? seedPatients.find(row => row.token === slot.token && row.patient === slot.patient)
+            : undefined;
+          const initial = makeInitialPrelim(slot.patient);
+          return {
+            ...original,
+            ...slot,
+            status: slot.checkup ? "Ready" : slot.statusLabel,
+            reportedHow: slot.checkup?.reported_how ?? original?.reportedHow ?? "",
+            checkupTime: slot.checkup?.checkup_time ?? original?.checkupTime ?? "",
+            prelim: slot.checkup?.prelim ?? {
+              ...initial,
+              contact: { ...initial.contact, ...slot.contact, phoneMethod: slot.contact?.messageType ?? initial.contact.phoneMethod },
+            },
+          };
+        }));
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setApiError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPending(false);
+      });
+    return () => controller.abort();
+  }, [checkupFormOpen, doctor, appointmentDay]);
   const changeDoctor = value => {
     const next = value === "<None>" ? "" : value;
     setDoctor(next);
@@ -717,12 +873,16 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
   const selectedProfile = CHECKUP_PATIENT_PROFILES[selectedRow?.patient] ?? {};
   const canEdit = mode === "new" || mode === "editing";
   const canEditVitals = canEdit && Boolean(selectedRow?.patient);
-  const reportedRows = rows.filter(row => row.patient && row.reportedTime && row.status === "Reported");
+  const canModify = showDetails && Boolean(selectedRow?.patient) && mode === "selecting" && !pending;
+  const canEditContact = canEditVitals && !pending;
+  const updateContact = (field, value) => {
+    setDraft(current => ({ ...current, contact: { ...current.contact, [field]: value } }));
+  };
+  const reportedRows = rows.filter(row => row.patient && (mode !== "new" || !row.checkup));
   const setVital = (key, patch) => setDraft(current => ({ ...current, vitals: { ...current.vitals, [key]: { ...current.vitals[key], ...patch } } }));
   const loadRow = (row, doctorOverride = doctor) => {
     setSelectedToken(row?.token ?? "");
     setDraft(row?.prelim ?? makeInitialPrelim(row?.patient));
-    setSavedMessage("");
     setBooking(current => ({ ...current, doctor: doctorOverride, reportHow: row?.reportedHow ?? "", slotTime: row ? `${row.token} - ${row.time}` : "" }));
   };
   const startNew = () => {
@@ -733,35 +893,84 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
   };
   const startSelect = () => {
     setMode("selecting");
-    if (doctor) loadRow(reportedRows[0]);
-    setSavedMessage("");
+    loadRow(null);
   };
   const startModify = () => {
-    if (!selectedRow?.patient) return;
+    if (!canModify) return;
     setMode("editing");
-    setSavedMessage("");
   };
   const cancel = () => {
     setMode("idle");
     if (selectedRow) setDraft(selectedRow.prelim || makeInitialPrelim(selectedRow.patient));
-    setSavedMessage("");
   };
-  const save = () => {
-    if (!selectedRow?.patient) return;
+  const save = async () => {
+    if (!selectedRow?.patient || !canEdit || pending) return;
     const normalizedVitals = Object.fromEntries(Object.entries(draft.vitals).map(([key, vital]) => [key, vital.checked && vital.value ? vital : { checked: false, value: "N.A." }]));
     const savedDraft = { ...draft, vitals: normalizedVitals };
     const now = new Date();
     const checkupTime = `${String(now.getHours() % 12 || 12).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`;
-    setRows(current => current.map(row => row.token === selectedRow.token ? { ...row, status: row.status === "Reported" ? "Ready" : row.status, checkupTime, reportedHow: booking.reportHow || row.reportedHow, prelim: savedDraft } : row));
-    setDraft(savedDraft);
-    setMode("selecting");
-    setSavedMessage(`${selectedRow.patient} preliminary checkup saved. Status moved to Ready.`);
+    setApiError("");
+    setPending(true);
+    try {
+      const response = await fetch(API_BASE_URL + "/api/v1/op-appointments/checkups", {
+        method: selectedRow.checkup ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doctor, appointment_date: appointmentDay, token: selectedRow.token,
+          patient: selectedRow.patient, medic_staff: booking.medicStaff, checkup_time: checkupTime,
+          reported_how: booking.reportHow || "", prelim: savedDraft,
+        }),
+      });
+      const checkup = await response.json();
+      if (!response.ok) throw new Error(typeof checkup.detail === "string" ? checkup.detail : "Unable to save the checkup.");
+      setRows(current => current.map(row => row.token === selectedRow.token
+        ? { ...row, status: "Ready", checkupTime, reportedHow: checkup.reported_how, prelim: checkup.prelim, checkup }
+        : row));
+      setDraft(checkup.prelim);
+      setMode("selecting");
+    } catch (error) {
+      setApiError(error.message);
+    } finally {
+      setPending(false);
+    }
   };
-  const previousRows = [
-    ["10071", "16/01/2024 10:55", "3908- OP-DP", "—", "Bruise Leg, Arm", "68/--/124:80:74/98.5", "Dr. Chandra Sekar", "03/02/2024"],
-    ["10072", "02/01/2024 10:55", "3908- OP-LP-R", "02/01/2024 14:30", "Muscle Pain", "68/--/124:80:74/98.5", "Dr. Chandra Sekar", "No follow-up"],
-    ["10073", "19/12/2023 10:55", "3908- OP-DP", "—", "Minor Injury", "68/--/124:80:74/98.5", "Dr. Chandra Sekar", "No follow-up"],
-  ];
+  const [history, setHistory] = useState(null);
+  const [historyError, setHistoryError] = useState("");
+  const [historySearchOpen, setHistorySearchOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const historyToken = selectedRow?.patient ? selectedRow.token : null;
+  const savedCheckup = selectedRow?.checkup;
+
+  useEffect(() => {
+    setHistory(null);
+    setHistoryError("");
+    setHistoryQuery("");
+    setHistorySearchOpen(false);
+    if (!doctor || !historyToken || mode === "idle") return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ doctor, appointment_date: appointmentDay, token: historyToken });
+    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups/history?" + query, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load previous information.");
+        const result = await response.json();
+        if (!controller.signal.aborted) setHistory(result);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setHistoryError(error.message);
+      });
+    return () => controller.abort();
+  }, [doctor, appointmentDay, historyToken, savedCheckup, mode === "idle"]);
+
+  const entries = history?.entries ?? [];
+  const previousRows = entries.map(entry => ({
+    id: entry.id,
+    cells: [
+      entry.token, [entry.date, entry.time].filter(Boolean).join(" "), entry.module,
+      entry.report, entry.complaint,
+      Object.entries(entry.vitals).map(([name, value]) => name.toUpperCase() + " " + value).join(", "),
+      entry.seen_by, entry.next_visit,
+    ],
+  })).filter(row => row.cells.some(cell => String(cell ?? "").toLowerCase().includes(historyQuery.trim().toLowerCase())));
   const today = new Date();
   const appointmentDate = new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", year: "numeric" }).format(today);
   const slotsDate = `${new Intl.DateTimeFormat("en-GB").format(today)} - ${new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(today)} ${APPOINTMENT_CLOCK.format(today)}`;
@@ -769,42 +978,44 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
   const weight = draft.vitals.weight.checked ? Number(draft.vitals.weight.value) : 0;
   const bmi = height > 0 && weight > 0 ? (weight / (height / 100) ** 2).toFixed(1) : "";
   return (
-    <div className={`opa-prelim-layout preliminary-checkup-app ${showDetails ? "" : "no-doctor"}`}>
+    <div data-mode={mode} className={`opa-prelim-layout preliminary-checkup-app ${showDetails ? "" : "no-doctor"}`}>
       <section className="opa-medical-card">
         <div className="opa-medical-head"><h2>Medical Checkup</h2></div>
-        <div className="opa-reported-box">
+        <div className="opa-reported-box" aria-busy={pending}>
           <div className="opa-reported-head">
             <strong>Reported Info</strong>
             <div className="opa-reported-actions">
               <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startNew} disabled={mode !== "idle"}>New</button>
               <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-              <button type="button" onClick={startModify} disabled={!showDetails || !selectedRow?.patient || mode !== "selecting"}>Modify</button>
-              <button type="button" onClick={cancel} disabled={mode === "idle"}>Cancel</button>
-              <button type="button" onClick={save} disabled={!showDetails || !canEdit || !selectedRow?.patient}>Save</button>
+              <button type="button" className="opa-modify-button" aria-pressed={mode === "editing"} onClick={startModify} disabled={!canModify}>Modify</button>
+              <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || pending}>Cancel</button>
+              <button type="button" onClick={save} disabled={pending || !showDetails || !canEdit || !selectedRow?.patient}>Save</button>
             </div>
           </div>
 
+          {apiError && <p role="alert">{apiError}</p>}
+          {checkupFormOpen && !options && !optionsError && <p role="status">Loading doctors and medic staff…</p>}
+          {checkupFormOpen && optionsError && (
+            <p role="alert">{optionsError} <button type="button" onClick={() => setOptionsAttempt(attempt => attempt + 1)}>Retry</button></p>
+          )}
           <div className="opa-reported-grid" data-mode={mode}>
             {mode !== "idle" && (
               <>
                 <label htmlFor="opa-prelim-staff">Medic Staff</label>
-                <select id="opa-prelim-staff" className="opa-staff-select" autoFocus={mode === "new"} value={booking.medicStaff || ""} onChange={event => {
+                <select id="opa-prelim-staff" disabled={pending || !options} className="opa-staff-select" autoFocus={mode === "new"} value={booking.medicStaff || ""} onChange={event => {
                   const medicStaff = event.target.value;
                   loadRow(null);
                   setBooking(current => ({ ...current, medicStaff }));
                 }}>
                   <option value="">&lt;None&gt;</option>
-                  <option>Sr. Usha</option>
-                  <option>Sr. Priya</option>
-                  <option>Sr. Angeline</option>
-                  <option>Sr. Rebecca</option>
+                  {options?.medic_staff.map(name => <option key={name}>{name}</option>)}
                 </select>
               </>
             )}
               <label htmlFor="opa-prelim-doctor">Doctor</label>
-              <select id="opa-prelim-doctor" value={doctor} onChange={event => changeDoctor(event.target.value)}>
+              <select id="opa-prelim-doctor" disabled={pending || !options} value={doctor} onChange={event => changeDoctor(event.target.value)}>
                 <option value="">&lt;None&gt;</option>
-                {DOCTORS.map(name => <option key={name}>{name}</option>)}
+                {options?.doctors.map(name => <option key={name}>{name}</option>)}
               </select>
               <label htmlFor="opa-prelim-date">Appt. Date</label>
               <input id="opa-prelim-date" value={appointmentDate} readOnly />
@@ -820,7 +1031,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
                 </>
               )}
               <label htmlFor="opa-prelim-slot">Slot#-Time</label>
-              <select id="opa-prelim-slot" className="opa-invalid-select" value={selectedToken} disabled={mode === "idle" || !doctor || !booking.medicStaff} onChange={event => loadRow(rows.find(row => row.token === Number(event.target.value)))}>
+              <select id="opa-prelim-slot" className="opa-invalid-select" value={selectedToken} disabled={pending || mode === "idle" || !doctor || !booking.medicStaff} onChange={event => loadRow(rows.find(row => row.token === Number(event.target.value)))}>
                 <option value="">{mode !== "idle" && doctor && booking.medicStaff ? "Select Reported Slot#" : ""}</option>
                 {(selectedRow?.patient && !reportedRows.includes(selectedRow) ? [...reportedRows, selectedRow] : reportedRows).map(row => <option key={row.token} value={row.token}>{row.token} - {row.time}</option>)}
               </select>
@@ -829,16 +1040,16 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
           {showDetails && (
             <div className="opa-patient-detail-grid">
               <label>Patient</label>
-              <select className="danger" value={selectedRow?.patient || ""} onChange={event => loadRow(rows.find(row => row.patient === event.target.value))}>
+              <select className="danger" disabled={pending} value={selectedRow?.patient || ""} onChange={event => loadRow(rows.find(row => row.patient === event.target.value))}>
                 <option value="">Select Reported Patient</option>
                 {(selectedRow?.patient && !reportedRows.includes(selectedRow) ? [...reportedRows, selectedRow] : reportedRows).map(row => <option key={row.token} value={row.patient}>{row.patient} ({row.token} - {row.time})</option>)}
               </select>
               <div className="opa-demo-line">{selectedProfile.gender} <span>|</span> {selectedProfile.stage} <span>|</span> {selectedProfile.blood}<br />DOB: {selectedProfile.dob} <span>|</span> {selectedProfile.age}</div>
-              <label>Phone-Msg</label><input value={selectedProfile.phone ?? ""} readOnly /><select value={selectedRow ? "Phone" : ""} disabled><option value=""></option><option>Phone</option><option>WApp</option></select>
-              <label>Attendant</label><input className="span2" value={selectedProfile.attendant ?? ""} readOnly />
-              <label>Relationship</label><input className="span2" value={selectedProfile.relationship ?? ""} readOnly />
-              <label>Phone-Msg</label><input value={selectedProfile.attendantPhone ?? ""} readOnly /><select value={selectedRow ? "WApp" : ""} disabled><option value=""></option><option>Phone</option><option>WApp</option></select>
-              <textarea className="opa-address-box" value={selectedProfile.address ?? ""} readOnly />
+              <label>Phone-Msg</label>{canEditContact ? <input value={draft.contact.phone} onChange={event => updateContact("phone", event.target.value)} /> : <span className="opa-contact-preview">{draft.contact.phone}</span>}{canEditContact ? <select value={draft.contact.phoneMethod} onChange={event => updateContact("phoneMethod", event.target.value)}><option value=""></option><option>Phone</option><option>WApp</option></select> : <span className="opa-contact-preview">{draft.contact.phoneMethod}</span>}
+              <label>Attendant</label>{canEditContact ? <input className="span2" value={draft.contact.attendant} onChange={event => updateContact("attendant", event.target.value)} /> : <span className="opa-contact-preview span2">{draft.contact.attendant}</span>}
+              <label>Relationship</label>{canEditContact ? <input className="span2" value={draft.contact.relationship} onChange={event => updateContact("relationship", event.target.value)} /> : <span className="opa-contact-preview span2">{draft.contact.relationship}</span>}
+              <label>Phone-Msg</label>{canEditContact ? <input value={draft.contact.attendantPhone} onChange={event => updateContact("attendantPhone", event.target.value)} /> : <span className="opa-contact-preview">{draft.contact.attendantPhone}</span>}{canEditContact ? <select value={draft.contact.attendantMethod} onChange={event => updateContact("attendantMethod", event.target.value)}><option value=""></option><option>Phone</option><option>WApp</option></select> : <span className="opa-contact-preview">{draft.contact.attendantMethod}</span>}
+              {canEditContact ? <textarea className="opa-address-box" value={draft.contact.address} onChange={event => updateContact("address", event.target.value)} /> : <div className="opa-address-box opa-contact-preview" aria-label="Patient address">{draft.contact.address}</div>}
               <div className="opa-photo-card">{selectedRow?.patient && <><PatientPortrait patient={{ name: selectedRow.patient, gender: selectedProfile.gender }} /><strong>{selectedRow.patient}</strong></>}</div>
             </div>
           )}
@@ -865,7 +1076,6 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
               <label>Complaint<textarea value={draft.complaint} disabled={!canEditVitals} maxLength={150} onChange={event => setDraft({ ...draft, complaint: event.target.value })} /></label>
               <label>Observation<textarea value={draft.observation} disabled={!canEditVitals} maxLength={150} onChange={event => setDraft({ ...draft, observation: event.target.value })} /></label>
             </div>
-            {savedMessage && <div className="opa-inline-note success"><Check size={14} /> {savedMessage}</div>}
           </div>
         )}
       </section>
@@ -884,29 +1094,46 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
             <div className="opa-prelim-slot-grid">
               <div className="opa-prelim-slot-head"><span>Slot#</span><span>Time</span><span>Status</span><span>Patient Name</span><span>Reported Time</span><span>Checkup Time</span><span>Previous Time</span><span>Actions</span></div>
               {rows.map(row => (
-                <button key={row.token} type="button" className={`opa-prelim-slot-row ${selectedToken === row.token ? "active" : ""} ${row.status.toLowerCase()}`} onClick={() => loadRow(row)} disabled={!row.patient}>
-                  <span>{row.token}<i></i></span><span>{row.time}</span><span>{row.status}</span><span>{row.patient || ""}</span><span>{row.reportedTime || ""}</span><span>{row.checkupTime || ""}</span><span></span><span><Pencil className="opa-prelim-slot-icon" size={15} aria-hidden="true" /></span>
-                </button>
+                <div className="opa-prelim-slot-entry" key={row.token}>
+                  <button type="button" className={`opa-prelim-slot-row ${selectedToken === row.token ? "active" : ""} ${row.status.toLowerCase()}`} onClick={() => loadRow(row)} disabled={pending || mode === "editing" || !row.patient || (mode === "new" && Boolean(row.checkup))}>
+                    <span>{row.token}<i></i></span><span>{row.time}</span><span>{row.status}</span><span>{row.patient || ""}</span><span>{row.reportedTime || ""}</span><span>{row.checkupTime || ""}</span><span></span><span aria-hidden="true"></span>
+                  </button>
+                  <button
+                    type="button"
+                    className="opa-prelim-slot-edit"
+                    aria-label={"Edit checkup for " + (row.patient || "empty slot")}
+                    disabled={pending || mode !== "selecting" || !row.patient}
+                    onClick={() => {
+                      loadRow(row);
+                      setMode("editing");
+                    }}
+                  >
+                    <Pencil className="opa-prelim-slot-icon" size={15} aria-hidden="true" />
+                  </button>
+                </div>
               ))}
             </div>
           </section>
 
         </>
       )}
-          <section className="opa-prev-info-exact opa-prelim-previous">
+          <section className="opa-prev-info-exact opa-prelim-previous" aria-busy={Boolean(historyToken && !history && !historyError)}>
             <div className="opa-prev-exact-head">
-              <div><h2>Previous Information</h2><p>3 Entries Recorded</p></div>
-              <div className="opa-prev-exact-actions"><button type="button">☷ Filter</button><button type="button">⌕ Search Entries</button></div>
+              <div><h2>Previous Information</h2><p>{entries.length} Entries Recorded</p></div>
+              <div className="opa-prev-exact-actions"><button type="button" disabled={!entries.length} aria-expanded={historySearchOpen} onClick={() => { setHistorySearchOpen(!historySearchOpen); setHistoryQuery(""); }}>Search Entries</button></div>
             </div>
-            <div className="opa-prev-patient">Patient: <span>Vijayalakshmi</span></div>
+            <div className="opa-prev-patient">Patient: <span>{selectedRow?.patient || "—"}</span></div>
+            {historySearchOpen && <input type="search" aria-label="Search previous information" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} />}
+            {historyError && <p role="alert">{historyError}</p>}
+            {historyToken && entries.length > 0 && previousRows.length === 0 && <p>No matching entries.</p>}
             <div className="opa-prev-exact-scroll">
               <div className="opa-prev-exact-grid">
-                <div className="opa-prev-exact-table-head">{["No.", "Entry", "Module", "Report", "Complaint", "Vitals", "Seen By", "Next Visit"].map(label => <span key={label}>{label} ↕</span>)}</div>
-                {previousRows.map(row => <div className="opa-prev-exact-row" key={row[0]}>{row.map(cell => <span key={cell}>{cell}</span>)}</div>)}
+                <div className="opa-prev-exact-table-head">{["No.", "Entry", "Module", "Report", "Complaint", "Vitals", "Seen By", "Next Visit"].map(label => <span key={label}>{label}</span>)}</div>
+                {previousRows.map(row => <div className="opa-prev-exact-row" key={row.id}>{row.cells.map((cell, index) => <span key={index}>{cell || "—"}</span>)}</div>)}
                 {Array.from({ length: 12 }, (_, index) => <div className="opa-prev-exact-row blank" key={index} aria-hidden="true" />)}
               </div>
             </div>
-            <div className="opa-prev-footer"><span><i /> OP Visit</span><span><i /> IP Visit</span><em>Showing {previousRows.length}/{previousRows.length}</em></div>
+            <div className="opa-prev-footer"><span><i /> OP Visit</span><span><i /> IP Visit</span><em>Showing {previousRows.length}/{entries.length}</em></div>
           </section>
     </div>
   );
@@ -945,7 +1172,28 @@ function createBuiltInStructures() {
   });
 }
 
-function SlotStructureTab({ structures, setStructures }) {
+function mergeSlotStructures(data) {
+  const saved = new Map(data.structures.map(item => [item.id, item]));
+  const builtIns = createBuiltInStructures();
+  const builtInIds = new Set(builtIns.map(item => item.id));
+  return [
+    ...data.structures.filter(item => !builtInIds.has(item.id)),
+    ...builtIns.filter(item => !data.deletedIds.includes(item.id)).map(item => saved.get(item.id) ?? item),
+  ];
+}
+
+async function slotSettingsRequest(path, method = "GET", data, signal) {
+  const response = await fetch(API_BASE_URL + "/api/v1/op-appointments/" + path, {
+    method, signal,
+    ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+  });
+  if (response.status === 204) return;
+  const result = await response.json();
+  if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Check the slot settings and try again.");
+  return result;
+}
+
+function SlotStructureTab({ structures, setStructures, operations, setOperations }) {
   const defaultStructure = structures.find(item => item.id === "seed-dr-anand");
   const [form, setForm] = useState(() => defaultStructure
     ? { doctor: defaultStructure.doctor, days: defaultStructure.days, start: defaultStructure.start, end: defaultStructure.end, duration: defaultStructure.duration }
@@ -964,15 +1212,48 @@ function SlotStructureTab({ structures, setStructures }) {
   const [slotPickMode, setSlotPickMode] = useState("");
   const [breakConfirmed, setBreakConfirmed] = useState(() => slots.some(slot => slot.status === "break"));
   const [bufferConfirmed, setBufferConfirmed] = useState(() => slots.some(slot => slot.status === "buffer"));
-  const [reportedDuration, setReportedDuration] = useState("00:15:00");
-  const [reminders, setReminders] = useState(["00:00:01", "07:00:00", "00:01:00", "00:30:00", "00:00:01"]);
-  const [patientAppEnabled, setPatientAppEnabled] = useState(true);
+  const [reportedDuration, setReportedDuration] = useState(operations.reportedDuration ?? "00:15:00");
+  const [reminders, setReminders] = useState(operations.reminders ?? ["00:00:01", "07:00:00", "00:01:00", "00:30:00", "00:00:01"]);
+  const patientAppEnabled = operations.patientAppEnabled ?? true;
+  const [messages, setMessages] = useState(operations.messages ?? ["", "", "", "", ""]);
+  const [messageEditor, setMessageEditor] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [doctorOptions, setDoctorOptions] = useState(DOCTORS);
+  const [slotError, setSlotError] = useState("");
+  const [slotNotice, setSlotNotice] = useState("");
+  const [operationsNotice, setOperationsNotice] = useState("");
+  const [operationsError, setOperationsError] = useState("");
+  const persist = async (path, method, data, apply, notice) => {
+    const isOperation = path === "slot-operations";
+    const setError = isOperation ? setOperationsError : setSlotError;
+    const setNotice = isOperation ? setOperationsNotice : setSlotNotice;
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      apply(await slotSettingsRequest(path, method, data));
+      setNotice(notice);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveOperations = (data, notice) => persist(
+    "slot-operations", "PUT", data,
+    saved => setOperations(current => ({ ...current, ...saved })), notice,
+  );
+  const changeMessage = (index, value) => {
+    setMessages(current => current.map((item, position) => position === index ? value : item));
+  };
   const workingMinutes = (toMinutes(form.end) - toMinutes(form.start) + 1440) % 1440;
   const counts = useMemo(() => ({ total: slots.length, break: slots.filter(s => s.status === "break").length, buffer: slots.filter(s => s.status === "buffer").length, free: slots.filter(s => s.status === "free").length }), [slots]);
   const isNew = mode === "new";
   const isSelecting = mode === "select";
   const isModifying = mode === "modify";
   const canEditStructure = isModifying || (!selectedId && !isSelecting);
+  const showStructureDetails = !isSelecting || structureShown;
   const candidateStructure = structures.find(item => item.id === candidateStructureId);
   const savedStructureIndex = structures.findIndex(item => item.id === selectedId);
   const savedStructure = structures[savedStructureIndex];
@@ -987,14 +1268,14 @@ function SlotStructureTab({ structures, setStructures }) {
     for (let index = 0; index < slots.length; index += 30) columns.push(slots.slice(index, index + 30));
     return columns;
   }, [slots]);
-  const load = id => {
-    const item = structures.find(s => s.id === id);
+  const load = (id, choices = structures) => {
+    const item = choices.find(s => s.id === id);
     if (!item) return;
     setSelectedId(id); setForm({ doctor: item.doctor, days: item.days, start: item.start, end: item.end, duration: item.duration }); setSlots(item.slots); setSessions(item.sessions || []);
     setBreakConfirmed(item.slots.some(slot => slot.status === "break"));
     setBufferConfirmed(item.slots.some(slot => slot.status === "buffer"));
   };
-  const resetDraft = () => {
+  const resetDraft = (defaults = NEW_SLOT_FORM) => {
     setSelectedId("");
     setMode("new");
     setSlotPickMode("");
@@ -1002,27 +1283,89 @@ function SlotStructureTab({ structures, setStructures }) {
     setBufferConfirmed(false);
     setSessions([]);
     setDraft(EMPTY_SLOT_SESSION);
-    setForm(NEW_SLOT_FORM);
+    setForm(defaults);
     setSlots([]);
   };
-  const startNew = () => {
-    setPreviousStructureId(selectedId);
-    setStructureShown(false);
-    resetDraft();
+  const startNew = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSlotError("");
+    setSlotNotice("");
+    try {
+      const options = await slotSettingsRequest("slot-structures/options");
+      setDoctorOptions(options.doctors);
+      setPreviousStructureId(selectedId);
+      setStructureShown(false);
+      resetDraft(options.defaults);
+    } catch (error) {
+      setSlotError(error.message);
+    } finally {
+      setSaving(false);
+    }
   };
-  const startSelect = () => {
+  const refreshStructures = async () => {
+    if (saving) return null;
+    setSaving(true);
+    setSlotError("");
+    setSlotNotice("");
+    try {
+      const choices = mergeSlotStructures(await slotSettingsRequest("slot-structures"));
+      setStructures(choices);
+      return choices;
+    } catch (error) {
+      setSlotError(error.message);
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+  const startSelect = async () => {
+    const choices = await refreshStructures();
+    if (!choices) return;
+    if (!choices.length) {
+      setSlotNotice("No saved slot structures.");
+      return;
+    }
     if (mode !== "new") setPreviousStructureId(selectedId);
-    setCandidateStructureId(selectedId || structures.find(item => item.doctor === form.doctor)?.id || structures[0]?.id || "");
+    const preferred = choices.find(item => item.id === selectedId)
+      ?? choices.find(item => item.doctor === form.doctor) ?? choices[0];
+    setCandidateStructureId(preferred.id);
     setStructureShown(false);
     setMode("select");
   };
-  const showStructure = () => {
+  const showStructure = async () => {
     if (!candidateStructure) return;
-    load(candidateStructure.id);
+    const id = candidateStructure.id;
+    const choices = await refreshStructures();
+    if (!choices) return;
+    if (!choices.some(item => item.id === id)) {
+      setCandidateStructureId("");
+      setSlotError("This slot structure is no longer available.");
+      return;
+    }
+    load(id, choices);
     setStructureShown(true);
   };
-  const startModify = () => {
-    if (!isSelecting || !structureShown || !selectedId) return;
+  const hideStructure = async () => {
+    const choices = await refreshStructures();
+    if (!choices) return;
+    setCandidateStructureId(current => choices.some(item => item.id === current) ? current : "");
+    setStructureShown(false);
+    requestAnimationFrame(() => structureSelect.current?.focus());
+  };
+  const startModify = async () => {
+    if (saving || !isSelecting || !structureShown || !selectedId) return;
+    const id = selectedId;
+    const choices = await refreshStructures();
+    if (!choices) return;
+    if (!choices.some(item => item.id === id)) {
+      setStructureShown(false);
+      setSelectedId("");
+      setCandidateStructureId("");
+      setSlotError("This slot structure is no longer available.");
+      return;
+    }
+    load(id, choices);
     setMode("modify");
   };
   useEffect(() => {
@@ -1049,16 +1392,21 @@ function SlotStructureTab({ structures, setStructures }) {
   };
   const removeSelected = () => {
     if (!selectedId) return;
-    setStructures(current => current.filter(item => item.id !== selectedId));
-    resetDraft();
+    persist("slot-structures/" + encodeURIComponent(selectedId), "DELETE", undefined, () => {
+      setStructures(current => current.filter(item => item.id !== selectedId));
+      resetDraft();
+    }, "Slot structure deleted.");
   };
   const generate = () => {
-    setSlots(makeSlots(form, "", false));
-    setSessions([]);
-    setDraft(EMPTY_SLOT_SESSION);
-    setBreakConfirmed(false);
-    setBufferConfirmed(false);
-    setSlotPickMode("");
+    const { start, end, duration } = form;
+    persist("slot-structures/generate", "POST", { start, end, duration }, result => {
+      setSlots(result.slots);
+      setSessions([]);
+      setDraft(EMPTY_SLOT_SESSION);
+      setBreakConfirmed(false);
+      setBufferConfirmed(false);
+      setSlotPickMode("");
+    }, "Time slots generated.");
   };
   const toggleSlot = token => {
     if (!slotPickMode) return;
@@ -1075,73 +1423,87 @@ function SlotStructureTab({ structures, setStructures }) {
     setSlotPickMode("break");
     setDraft(current => ({ ...current, from: current.from || slots[0].token }));
   };
-  const confirmBufferSelection = () => {
-    setBufferConfirmed(true);
-    setSlotPickMode("");
-    if (isNew) setDraft(current => ({ ...current, from: slots[0]?.token || "", to: "" }));
+  const confirmSlotSelection = kind => {
+    persist("slot-structures/confirm/" + kind, "POST", { slots }, result => {
+      setSlots(result.slots);
+      if (kind === "break") setBreakConfirmed(true);
+      else {
+        setBufferConfirmed(true);
+        if (isNew) setDraft(current => ({ ...current, from: result.slots[0]?.token || "", to: "" }));
+      }
+      setSlotPickMode("");
+    }, kind === "break" ? "Break slots confirmed." : "Buffer slots confirmed.");
+  };
+  const changeSession = selection => {
+    persist("slot-structures/session", "POST", {
+      slots, sessions, session: Number(draft.session), selection,
+    }, result => {
+      setSlots(result.slots);
+      setSessions(result.sessions);
+    }, selection ? "Session configured." : "Session cleared.");
   };
   const createSession = () => {
-    const from = Number(draft.from);
-    const to = Number(draft.to);
-    if (!from || !to || from > to) return;
-    setSessions(current => [...current.filter(item => Number(item.session) !== Number(draft.session)), draft]);
-    setSlots(current => current.map(slot => slot.token >= from && slot.token <= to ? { ...slot, session: `Session ${draft.session}` } : slot));
+    if (!draft.from || !draft.to) return;
+    changeSession({ session: Number(draft.session), from: Number(draft.from), to: Number(draft.to) });
   };
-  const deleteSession = () => {
-    setSessions(current => current.filter(item => Number(item.session) !== Number(draft.session)));
-    setSlots(current => current.map(slot => slot.session === `Session ${draft.session}` ? { ...slot, session: "" } : slot));
-  };
+  const deleteSession = () => changeSession(null);
   const save = () => {
-    if (!form.doctor || !slots.length) return;
-    const id = selectedId || `structure-${Date.now()}`;
-    const item = { id, ...form, slots, sessions };
-    setStructures(current => {
-      const next = current.some(s => s.id === id) ? current.map(s => s.id === id ? item : s) : [item, ...current];
-      return next.slice(0, 10);
-    });
-    setSelectedId(id);
-    setPreviousStructureId("");
-    setStructureShown(false);
-    setMode("idle");
+    if (!form.doctor || !form.days.length || !slots.length) {
+      setSlotError("Choose a doctor and working days, then generate the slots.");
+      return;
+    }
+    const id = selectedId || "structure-" + crypto.randomUUID();
+    const path = selectedId ? "slot-structures/" + encodeURIComponent(id) : "slot-structures";
+    persist(path, selectedId ? "PUT" : "POST", { id, ...form, slots, sessions }, saved => {
+      setStructures(current => current.some(item => item.id === id)
+        ? current.map(item => item.id === id ? saved : item)
+        : [saved, ...current]);
+      setSelectedId(id);
+      setPreviousStructureId("");
+      setStructureShown(false);
+      setMode("idle");
+    }, "Slot structure saved.");
   };
   return (
     <div className={`slot-options-app opa-slot-structure ${isNew ? "slot-options-new" : ""}`} data-slot-pick={slotPickMode || undefined} data-break-confirmed={isNew && breakConfirmed ? "true" : undefined} data-session-ready={isReadyForSessions ? "true" : undefined}>
       <section className="slot-options-panel">
-        <header className="slot-options-head"><h2>Slot Options</h2><div><button type="button" disabled={isNew || isSelecting || isModifying} onClick={startNew}>New</button><button type="button" disabled={isSelecting || isModifying || Boolean(slotPickMode) || !structures.length} onClick={startSelect}>Select</button><button type="button" aria-pressed={isModifying} disabled={!isSelecting || !structureShown || !selectedId} onClick={startModify}>Modify</button><button type="button" disabled={!isSelecting || !structureShown || !selectedId} onClick={removeSelected}>Delete</button><button type="button" disabled={mode === "idle" && !slotPickMode} onClick={() => cancelDialog.current?.showModal()}>Cancel</button></div></header>
+        <header className="slot-options-head"><h2>Slot Options</h2><div><button type="button" disabled={saving || isNew || isSelecting || isModifying} onClick={startNew}>New</button><button type="button" disabled={saving || isSelecting || isModifying || Boolean(slotPickMode)} onClick={startSelect}>Select</button><button type="button" aria-pressed={isModifying} disabled={saving || isModifying || !isSelecting || !structureShown || !selectedId} onClick={startModify}>Modify</button><button type="button" disabled={saving || !isSelecting || !structureShown || !selectedId} onClick={removeSelected}>Delete</button><button type="button" disabled={saving || (mode === "idle" && !slotPickMode)} onClick={() => cancelDialog.current?.showModal()}>Cancel</button></div></header>
         <div className="slot-options-body">
+          {slotError && <p role="alert">{slotError}</p>}
+          {slotNotice && <p role="status">{slotNotice}</p>}
           <section className="slot-options-section"><h3>Doctor & Slot Structure</h3><div className="slot-options-grid">
-            <label>Doctor Name</label><select value={form.doctor} disabled={isSelecting} onChange={e => setForm({ ...form, doctor: e.target.value })}><option value=""></option><option>&lt;ALL&gt;</option>{DOCTORS.map(name => <option key={name}>{name}</option>)}</select>
-            <label htmlFor="opa-slot-structure">Structure Name</label><div className="slot-structure-row"><select ref={structureSelect} id="opa-slot-structure" value={isSelecting ? candidateStructureId : selectedId} disabled={!isSelecting || structureShown} onChange={e => setCandidateStructureId(e.target.value)}><option value="">{isNew ? pendingStructureName : "Select Structure"}</option>{structures.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}</select><button type="button" disabled={!isSelecting || !candidateStructure || structureShown} onClick={showStructure}>Show</button></div>
-            <label>Week-Days</label><div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" disabled={!canEditStructure} checked={form.days.includes(day)} onChange={() => setForm(current => ({ ...current, days: current.days.includes(day) ? current.days.filter(item => item !== day) : [...current.days, day] }))} />{day}</label>)}{isSelecting && structureShown && <button type="button" className="slot-hide-preview" onClick={() => { setStructureShown(false); requestAnimationFrame(() => structureSelect.current?.focus()); }}>Hide</button>}</div>
+            <label>Doctor Name</label><select value={form.doctor} disabled={isSelecting} onChange={e => setForm({ ...form, doctor: e.target.value })}><option value=""></option><option>&lt;ALL&gt;</option>{doctorOptions.map(name => <option key={name}>{name}</option>)}</select>
+            <label htmlFor="opa-slot-structure">Structure Name</label><div className="slot-structure-row"><select ref={structureSelect} id="opa-slot-structure" value={isSelecting ? candidateStructureId : selectedId} disabled={saving || !isSelecting || structureShown} onChange={e => setCandidateStructureId(e.target.value)}><option value="">{isNew ? pendingStructureName : "Select Structure"}</option>{structures.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}</select><button type="button" disabled={saving || !isSelecting || !candidateStructure || structureShown} onClick={showStructure}>Show</button></div>
+            {showStructureDetails && <><label>Week-Days</label><div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" disabled={!canEditStructure} checked={form.days.includes(day)} onChange={() => setForm(current => ({ ...current, days: current.days.includes(day) ? current.days.filter(item => item !== day) : [...current.days, day] }))} />{day}</label>)}{isSelecting && structureShown && <button type="button" className="slot-hide-preview" disabled={saving} onClick={hideStructure}>Hide</button>}</div></>}
           </div></section>
-          <fieldset className="opa-slot-edit-fields" disabled={!canEditStructure}>
+          {showStructureDetails && <fieldset className="opa-slot-edit-fields" disabled={!canEditStructure}>
           <section className="slot-options-section"><h3>OP Timing</h3><div className="slot-timing-grid">
             <label htmlFor="opa-slot-start-time">OP Start Time</label><input ref={structureStartTime} id="opa-slot-start-time" type="time" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} />
             <label>OP End Time</label><input type="time" value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} />
             <div className="slot-working-period"><span>OP Working Period</span><strong>{Math.floor(workingMinutes / 60)} Hrs. {String(workingMinutes % 60).padStart(2, "0")} Mts.</strong></div>
-            <label>Single OP Duration</label><div><input type="number" min="1" value={form.duration} onChange={e => setForm({ ...form, duration: e.target.value })} /> Mts.<button type="button" onClick={generate}>Generate</button></div>
+            <label>Single OP Duration</label><div><input type="number" min="1" value={form.duration} onChange={e => setForm({ ...form, duration: e.target.value })} /> Mts.<button type="button" disabled={saving} onClick={generate}>Generate</button></div>
           </div></section>
           <section className="slot-options-section"><h3>Generated Structure</h3><div className="slot-generated-grid">
             <span>Total Slots</span><strong>{counts.total}</strong>
-            <span>Break Slots</span><div><button type="button" className="break" disabled={!counts.total || Boolean(slotPickMode) || (isNew && breakConfirmed)} onClick={startBreakSelection}>Start</button><button type="button" className="break" disabled={slotPickMode !== "break"} onClick={() => { setBreakConfirmed(true); setSlotPickMode(""); }}>Confirm</button>{breakConfirmed && <span className="slot-confirmed break">Confirmed</span>}{counts.total > 0 && (!isNew || breakConfirmed) && <b>{counts.break}</b>}</div>
+            <span>Break Slots</span><div><button type="button" className="break" disabled={!counts.total || Boolean(slotPickMode) || (isNew && breakConfirmed)} onClick={startBreakSelection}>Start</button><button type="button" className="break" disabled={saving || slotPickMode !== "break"} onClick={() => confirmSlotSelection("break")}>Confirm</button>{breakConfirmed && <span className="slot-confirmed break">Confirmed</span>}{counts.total > 0 && (!isNew || breakConfirmed) && <b>{counts.break}</b>}</div>
             <span>Buffer Slots</span>
             <div>
               <button type="button" className="buffer" disabled={!canStartBuffer} onClick={() => { setBufferConfirmed(false); setSlotPickMode("buffer"); }}>Start</button>
-              <button type="button" className="buffer" disabled={!isPickingBuffer} onClick={confirmBufferSelection}>Confirm</button>
+              <button type="button" className="buffer" disabled={saving || !isPickingBuffer} onClick={() => confirmSlotSelection("buffer")}>Confirm</button>
               {bufferConfirmed && <span className="slot-confirmed buffer">Confirmed</span>}
               {counts.total > 0 && (!isNew || bufferConfirmed) && <b className="buffer">{counts.buffer}</b>}
             </div>
             <span>Available Slots</span>{counts.total > 0 && (!isNew || (breakConfirmed && bufferConfirmed)) ? <strong className="available">{counts.free}</strong> : <div />}
-            <span>Create Session</span><div className="slot-session-controls"><select value={draft.session} onChange={e => { const session = Number(e.target.value); setDraft(current => isReadyForSessions && session === 1 ? { session, from: slots[0].token, to: EMPTY_SLOT_SESSION.to } : { ...current, session }); }}>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select><select value={draft.from} disabled={!counts.total || (isReadyForSessions && Number(draft.session) === 1)} onChange={e => setDraft(current => ({ ...current, from: e.target.value, to: Number(current.to) >= Number(e.target.value) ? current.to : "" }))}><option value="">No Slot</option>{slots.map(slot => <option key={slot.token} value={slot.token}>{slot.time.replace(/^0/, "")}</option>)}</select><select value={draft.to} disabled={!draft.from || !counts.total} onChange={e => setDraft({ ...draft, to: e.target.value })}><option value="">To Slot</option>{slots.filter(slot => slot.token >= Number(draft.from)).map(slot => <option key={slot.token} value={slot.token}>{slot.token}. {slot.time.replace(/^0/, "")}</option>)}</select><button type="button" disabled={!draft.from || !draft.to} onClick={createSession}>Go</button><button type="button" onClick={deleteSession}>x</button></div>
-          </div><footer>{slotPickMode === "break" ? <span className="slot-pick-instruction">Select slots in the Time-Slots Grid and then click ‘Confirm’.</span> : isNew && breakConfirmed && !bufferConfirmed ? <span className="slot-pick-instruction">Click ‘Start’ to select Time-Slots in the right panel. Then click ‘Confirm’.</span> : isReadyForSessions && <span className="slot-pick-instruction">Create Sessions (1-Morning, 2-Evening) by selecting ‘To Slot’ and clicking ‘Go’</span>}<button type="button" onClick={save}>Save Structure</button></footer></section>
-          </fieldset>
+            <span>Create Session</span><div className="slot-session-controls"><select value={draft.session} onChange={e => { const session = Number(e.target.value); setDraft(current => isReadyForSessions && session === 1 ? { session, from: slots[0].token, to: EMPTY_SLOT_SESSION.to } : { ...current, session }); }}>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select><select value={draft.from} disabled={!counts.total || (isReadyForSessions && Number(draft.session) === 1)} onChange={e => setDraft(current => ({ ...current, from: e.target.value, to: Number(current.to) >= Number(e.target.value) ? current.to : "" }))}><option value="">No Slot</option>{slots.map(slot => <option key={slot.token} value={slot.token}>{slot.time.replace(/^0/, "")}</option>)}</select><select value={draft.to} disabled={!draft.from || !counts.total} onChange={e => setDraft({ ...draft, to: e.target.value })}><option value="">To Slot</option>{slots.filter(slot => slot.token >= Number(draft.from)).map(slot => <option key={slot.token} value={slot.token}>{slot.token}. {slot.time.replace(/^0/, "")}</option>)}</select><button type="button" disabled={saving || !draft.from || !draft.to} onClick={createSession}>Go</button><button type="button" disabled={saving || !sessions.some(item => Number(item.session) === Number(draft.session))} onClick={deleteSession}>x</button></div>
+          </div><footer>{slotPickMode === "break" ? <span className="slot-pick-instruction">Select slots in the Time-Slots Grid and then click ‘Confirm’.</span> : isNew && breakConfirmed && !bufferConfirmed ? <span className="slot-pick-instruction">Click ‘Start’ to select Time-Slots in the right panel. Then click ‘Confirm’.</span> : isReadyForSessions && <span className="slot-pick-instruction">Create Sessions (1-Morning, 2-Evening) by selecting ‘To Slot’ and clicking ‘Go’</span>}<button type="button" disabled={saving} onClick={save}>Save Structure</button></footer></section>
+          </fieldset>}
           <section className="slot-options-section saved"><h3>Saved Structures</h3><div><span>Structure Saved As</span><input value={savedStructure ? `${savedStructureIndex + 1}. ${savedStructure.doctor}: (${structureWeekdays(savedStructure.days)})` : ""} readOnly /></div></section>
         </div>
       </section>
       <section className="time-slots-panel">
         <header><h2>Time Slots</h2><span aria-live="polite">{slotPickMode === "break" ? "Select Break slots, then Confirm" : slotPickMode ? "Select buffer slots" : "Select slots after choosing Fix"}</span></header>
         <div className="time-slot-columns">
-          {(!isSelecting || structureShown) && slotColumns.map(column => (
+          {showStructureDetails && slotColumns.map(column => (
             <div className="time-slot-column" key={column[0].token}>
               <div className="time-slot-head"><span>Slot#</span><span>Time</span></div>
               {column.map(slot => (
@@ -1149,7 +1511,7 @@ function SlotStructureTab({ structures, setStructures }) {
                   <input
                     type="checkbox"
                     checked={slot.status === "break" || slot.status === "buffer"}
-                    disabled={!slotPickMode || (slot.status !== "free" && slot.status !== slotPickMode)}
+                    disabled={saving || !slotPickMode || (slot.status !== "free" && slot.status !== slotPickMode)}
                     onChange={() => toggleSlot(slot.token)}
                   />
                   <span>{slot.token}</span><strong>{slot.time.replace(/^0/, "")}</strong>
@@ -1160,24 +1522,29 @@ function SlotStructureTab({ structures, setStructures }) {
         </div>
       </section>
       <section className="slot-operations-panel-react"><header><h2>Slot Operations</h2></header><div className="slot-operations-body-react">
-        <section><h3>Reported Time <button type="button">Set</button></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input value={reportedDuration} onChange={event => setReportedDuration(event.target.value)} /></div></section>
+        {operationsError && <p role="alert">{operationsError}</p>}
+        {operationsNotice && <p role="status">{operationsNotice}</p>}
+        <section><h3>Reported Time <button type="button" disabled={saving} onClick={() => saveOperations({ reportedDuration }, "Reported time saved.")}>Set</button></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input aria-label="Reported time duration" value={reportedDuration} disabled={saving} onChange={event => setReportedDuration(event.target.value)} /></div></section>
         <section>
-          <h3>Reminders to Patient <button type="button">Save</button></h3>
+          <h3>Reminders to Patient <button type="button" disabled={saving} onClick={() => saveOperations({ reminders, messages }, "Reminders saved.")}>Save</button></h3>
           <div className="reminder-grid">
             <div className="reminder-row reminder-head"><span></span><span>At</span><span>When</span><span>Message Actions</span></div>
             {["Immediately on Confirmation", "On the Appointment Day morning", "Before Reported Time", "Before Reported Time", "Immediately after Reporting"].map((label, index) => (
               <div className="reminder-row" key={label + index}>
                 <span>Reminder-{index + 1}</span>
-                <input aria-label={`Reminder ${index + 1} time`} value={reminders[index]} onChange={event => setReminders(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
+                <input aria-label={`Reminder ${index + 1} time`} value={reminders[index]} disabled={saving} onChange={event => setReminders(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
                 <b>{label}</b>
-                <em><button type="button" aria-label="Create reminder message">+</button><button type="button" aria-label="View reminder message">◎</button><button type="button" aria-label="Modify reminder message"><Pencil size={12} /></button><button type="button" aria-label="Delete reminder message">×</button></em>
+                <em><button type="button" aria-label="Create reminder message" onClick={() => setMessageEditor({ index, editing: true })}>+</button><button type="button" aria-label="View reminder message" onClick={() => setMessageEditor({ index, editing: false })}>◎</button><button type="button" aria-label="Modify reminder message" onClick={() => setMessageEditor({ index, editing: true })}><Pencil size={12} /></button><button type="button" aria-label="Clear reminder message" onClick={() => { changeMessage(index, ""); setMessageEditor(null); }}>×</button></em>
               </div>
             ))}
           </div>
           <div className="reminder-message-head"><strong>Select Reminder</strong><strong>Select a Message Action</strong></div>
-          <div className="message-box">Select Create, View, Modify or Delete above</div><p>0 / 250 Characters</p>
+          {messageEditor ? <>
+            <textarea className="message-box" aria-label="Reminder message" maxLength={250} value={messages[messageEditor.index]} readOnly={!messageEditor.editing || saving} onChange={event => changeMessage(messageEditor.index, event.target.value)} />
+            <p>{messages[messageEditor.index].length} / 250 Characters</p>
+          </> : <div className="message-box">Select a reminder action</div>}
         </section>
-        <section><h3>Patient App Interaction</h3><div className="patient-app-row-react"><span>Include Patient Interaction in <u>MedicForMe</u> App</span><button type="button" role="switch" aria-checked={patientAppEnabled} aria-label="Patient App Interaction" className={patientAppEnabled ? "enabled" : "disabled"} onClick={() => setPatientAppEnabled(value => !value)}>{patientAppEnabled ? "Enabled" : "Disabled"}</button></div></section>
+        <section><h3>Patient App Interaction</h3><div className="patient-app-row-react"><span>Include Patient Interaction in <u>MedicForMe</u> App</span><button type="button" role="switch" aria-checked={patientAppEnabled} aria-label="Patient App Interaction" className={patientAppEnabled ? "enabled" : "disabled"} disabled={saving} onClick={() => saveOperations({ patientAppEnabled: !patientAppEnabled }, "Patient app setting saved.")}>{patientAppEnabled ? "Enabled" : "Disabled"}</button></div></section>
       </div></section>
       <dialog ref={cancelDialog} className="opa-slot-cancel-dialog" aria-labelledby="opa-slot-cancel-title" aria-describedby="opa-slot-cancel-description">
         <h2 id="opa-slot-cancel-title">Cancel Current Interaction</h2>
@@ -1188,10 +1555,7 @@ function SlotStructureTab({ structures, setStructures }) {
   );
 }
 
-const ARCHIVED_SAMPLE_DATES = ["2026-09-03", "2026-09-04", "2026-09-05"];
-const CHANDRASEKAR_ARCHIVED_DATES = ["2026-09-21", "2026-09-23"];
-
-function DatedAppointmentGrid({ slots, archived, showSampleTimes }) {
+function DatedAppointmentGrid({ slots, archived }) {
   return (
     <div className="opa-dated-slot-body">
       <div className="opa-appointment-grid opa-dated-appointment-grid" role="table" aria-label="Dated appointment slots">
@@ -1201,9 +1565,9 @@ function DatedAppointmentGrid({ slots, archived, showSampleTimes }) {
         </div>
         {slots.map(slot => {
           const status = slot.status === "break" ? "block" : slot.status;
-          const [reported, checkup] = showSampleTimes ? REPORTED_TIME_BY_TOKEN[slot.token] || [] : [];
+          const { reportedTime: reported, checkupTime: checkup } = slot;
           return (
-            <div key={slot.token} role="row" className={`opa-appointment-grid-row ${status} ${slot.session === "Session 2" ? "late-session" : ""} ${showSampleTimes && slot.token === 16 ? "opa-sample-highlight" : ""}`}>
+            <div key={slot.token} role="row" className={`opa-appointment-grid-row ${status} ${slot.session === "Session 2" ? "late-session" : ""}`}>
               <span role="cell" className="slot-no">{slot.token}<i /></span>
               <span role="cell" className="slot-time">{slot.time}</span>
               <span role="cell" className="slot-status">{slot.statusLabel || status.replace(/^./, char => char.toUpperCase())}</span>
@@ -1220,30 +1584,27 @@ function DatedAppointmentGrid({ slots, archived, showSampleTimes }) {
   );
 }
 
-function FixDateToDoctorTab({ structures }) {
+function FixDateToDoctorTab({ structures, setStructures }) {
   const today = createInitialBooking().date;
   const preferredStructure = (doctorName = "<ALL>") => {
     const matching = structures.filter(item => doctorName === "<ALL>" || item.doctor === doctorName);
     return matching.find(item => item.id === EXTENDED_STRUCTURE_ID) || matching[0];
   };
   const defaultStructure = preferredStructure();
-  const archivedExampleDates = id => {
-    const dates = id === EXTENDED_STRUCTURE_ID ? ARCHIVED_SAMPLE_DATES
-      : id === "seed-dr-chandrasekar" ? CHANDRASEKAR_ARCHIVED_DATES : [];
-    return dates.at(-1) < today ? dates : [];
-  };
-  const defaultDates = archivedExampleDates(defaultStructure?.id);
   const [selecting, setSelecting] = useState(false);
   const [doctor, setDoctor] = useState("<ALL>");
   const [structureId, setStructureId] = useState(defaultStructure?.id || "");
   const [autoCreate, setAutoCreate] = useState(true);
-  const [days, setDays] = useState(String(defaultDates.length || 2));
-  const [startDate, setStartDate] = useState(defaultDates[0] ?? today);
-  const dateRangeEdited = useRef(false);
+  const [days, setDays] = useState("2");
+  const [startDate, setStartDate] = useState(today);
   const [preview, setPreview] = useState([]);
   const [includedDates, setIncludedDates] = useState([]);
   const [selectedDate, setSelectedDate] = useState("");
   const [datedSlots, setDatedSlots] = useState({});
+  const [assignments, setAssignments] = useState([]);
+  const [requestPending, setRequestPending] = useState(false);
+  const [dateError, setDateError] = useState("");
+  const [dateNotice, setDateNotice] = useState("");
   const [showTemplate, setShowTemplate] = useState(false);
   const choices = structures.filter(item => doctor === "<ALL>" || item.doctor === doctor);
   const structure = choices.find(item => item.id === structureId) || preferredStructure(doctor);
@@ -1261,9 +1622,38 @@ function FixDateToDoctorTab({ structures }) {
   const endDate = bookingDates.at(-1) ?? "";
   const weekday = date => date ? new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(date)) : "";
   const formatDate = date => dateForDisplay(date).replaceAll("-", "/");
-  const bookingStatus = date => date < today ? "Archived" : "Free";
+  const resolvedDoctor = structure?.doctor === "<ALL>" ? doctor : structure?.doctor;
+  const assignmentFor = (name, date) => assignments.find(item => item.doctor === name && item.date === date);
+  const isAssigned = (name, date) => Boolean(assignmentFor(name, date));
+  const hasDifferentStructure = item => {
+    const assignment = assignmentFor(item.doctor, item.date);
+    return Boolean(assignment && assignment.structureId !== item.structureId);
+  };
+  const reportDateError = error => setDateError(error.message === "Slot settings are unavailable."
+    ? "Unable to load date structures. Please try again."
+    : error.message);
+  const bookingStatus = (date, name = resolvedDoctor) => date < today ? "Archived" : isAssigned(name, date) ? "Fixed" : "Free";
   const row = preview.find(item => item.date === selectedDate);
-  const activeSlots = row?.archivedSample ? HTML_APPOINTMENT_SLOTS : row ? datedSlots[`${row.doctor}:${row.date}`] || row.slots : undefined;
+  const apiSlots = row && datedSlots[row.doctor + ":" + row.date];
+  const activeSlots = apiSlots;
+  const selectedDoctor = row?.doctor;
+  const selectedIsAssigned = Boolean(row && isAssigned(row.doctor, row.date));
+
+  useEffect(() => {
+    if (!selectedDate || !selectedDoctor || !selectedIsAssigned) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ doctor: selectedDoctor, appointment_date: selectedDate });
+    slotSettingsRequest("slots?" + query, "GET", undefined, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setDatedSlots(current => ({ ...current, [selectedDoctor + ":" + selectedDate]: result.slots }));
+        }
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) reportDateError(error);
+      });
+    return () => controller.abort();
+  }, [selectedDate, selectedDoctor, selectedIsAssigned]);
   const visibleDates = showTemplate && structure ? [{ date: "", doctor: structure.doctor, slots: structure.slots }] : preview;
   const toggleDate = date => {
     setIncludedDates(current => current.includes(date) ? current.filter(item => item !== date) : [...current, date]);
@@ -1276,55 +1666,132 @@ function FixDateToDoctorTab({ structures }) {
   };
   const chooseStructure = id => {
     setStructureId(id);
-    if (!dateRangeEdited.current) {
-      const dates = archivedExampleDates(id);
-      setStartDate(dates[0] ?? today);
-      setDays(String(dates.length || 2));
-    }
     resetPreview();
   };
-  const generatePreview = () => {
-    if (!bookingDates.length) return;
-    const sampleDates = archivedExampleDates(structure.id);
-    const next = bookingDates.map(date => {
-      const archivedSample = sampleDates.includes(date);
-      return { date, doctor: structure.doctor, archivedSample, slots: structure.slots };
-    });
-    setSelecting(true);
-    setPreview(next);
-    setIncludedDates(next.map(item => item.date));
-    setSelectedDate(next[0].date < today ? next[0].date : "");
-    setShowTemplate(false);
+  const startDateSelection = async () => {
+    setRequestPending(true);
+    setDateError("");
+    setDateNotice("");
+    try {
+      const [settings, dates, options] = await Promise.all([
+        slotSettingsRequest("slot-structures"),
+        slotSettingsRequest("dated-structures?from_date=" + encodeURIComponent(today)),
+        slotSettingsRequest("dated-structures/options"),
+      ]);
+      setStructures(mergeSlotStructures(settings));
+      setAssignments(dates.assignments);
+      setAutoCreate(options.autoCreate);
+      setSelecting(true);
+    } catch (error) {
+      reportDateError(error);
+    } finally {
+      setRequestPending(false);
+    }
   };
-  const createStructures = () => {
-    setDatedSlots(current => ({
-      ...Object.fromEntries(preview.filter(item => includedDates.includes(item.date)).map(item => [`${item.doctor}:${item.date}`, item.slots])),
-      ...current,
-    }));
-    if (!selectedDate) setSelectedDate(includedDates[0] || "");
+  const mergeAssignments = incoming => {
+    setAssignments(current => {
+      const byDate = new Map(current.map(item => [item.doctor + ":" + item.date, item]));
+      incoming.forEach(item => byDate.set(item.doctor + ":" + item.date, item));
+      return [...byDate.values()];
+    });
+  };
+  const showDateTemplate = async () => {
+    if (!structure || requestPending) return;
+    setRequestPending(true);
+    setDateError("");
+    try {
+      const choices = mergeSlotStructures(await slotSettingsRequest("slot-structures"));
+      setStructures(choices);
+      if (!choices.some(item => item.id === structure.id)) {
+        setShowTemplate(false);
+        throw new Error("This slot structure is no longer available.");
+      }
+      setShowTemplate(true);
+    } catch (error) {
+      reportDateError(error);
+    } finally {
+      setRequestPending(false);
+    }
+  };
+  const generatePreview = async () => {
+    if (!structure || !startDate || !dayCount || !resolvedDoctor || resolvedDoctor === "<ALL>" || requestPending) return;
+    setRequestPending(true);
+    setDateError("");
+    setDateNotice("");
+    try {
+      const result = await slotSettingsRequest("dated-structures/preview", "POST", {
+        doctor: resolvedDoctor, structure, from_date: startDate, days: dayCount,
+      });
+      mergeAssignments(result.assignments);
+      const dates = result.dates.map(item => ({ ...item, slots: result.slots }));
+      setPreview(dates);
+      setIncludedDates(dates.filter(item => !item.assignment || item.assignment.structureId === item.structureId).map(item => item.date));
+      setSelectedDate(dates[0]?.date || "");
+      setShowTemplate(false);
+    } catch (error) {
+      reportDateError(error);
+    } finally {
+      setRequestPending(false);
+    }
+  };
+  const toggleAutoCreate = async () => {
+    if (requestPending) return;
+    setRequestPending(true);
+    setDateError("");
+    setDateNotice("");
+    try {
+      const options = await slotSettingsRequest("dated-structures/options", "PUT", { autoCreate: !autoCreate });
+      setAutoCreate(options.autoCreate);
+      setDateNotice("Auto-create setting saved.");
+    } catch (error) {
+      reportDateError(error);
+    } finally {
+      setRequestPending(false);
+    }
+  };
+  const createStructures = async () => {
+    if (!includedDates.length || !structure || requestPending) return;
+    setRequestPending(true);
+    setDateError("");
+    setDateNotice("");
+    try {
+      const alreadySaved = includedDates.every(date => isAssigned(resolvedDoctor, date));
+      const result = await slotSettingsRequest("dated-structures", "POST", {
+        doctor: resolvedDoctor, structure, dates: includedDates,
+      });
+      mergeAssignments(result.assignments);
+      setSelectedDate(current => includedDates.includes(current) ? current : includedDates[0]);
+      setDateNotice(alreadySaved ? "Selected date structures are already saved." : "Date structures saved.");
+    } catch (error) {
+      reportDateError(error);
+    } finally {
+      setRequestPending(false);
+    }
   };
   return (
     <div className="slot-options-app tab4-fix-date-app">
       <section className="slot-options-panel">
         <header className="slot-options-head"><h2>Date Options</h2><div>
-          <button type="button" disabled={selecting} onClick={() => setSelecting(true)}>Select</button>
-          <button type="button" disabled={!selecting} onClick={() => { setSelecting(false); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
+          <button type="button" disabled={selecting || requestPending} onClick={startDateSelection}>Select</button>
+          <button type="button" disabled={!selecting || requestPending} onClick={() => { setSelecting(false); setDateError(""); setDateNotice(""); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
         </div></header>
         <div className="slot-options-body">
+          {dateError && <p role="alert">{dateError}</p>}
+          {dateNotice && <p role="status">{dateNotice}</p>}
           <section className="slot-options-section">
             <h3>Doctor &amp; Slot Structure</h3>
             <div className="slot-options-grid">
               <label htmlFor="opa-date-doctor">Doctor Name</label>
-              <select id="opa-date-doctor" disabled={!selecting || preview.length > 0} value={preview[0]?.doctor || doctor} onChange={event => { const next = event.target.value; setDoctor(next); chooseStructure(preferredStructure(next)?.id || ""); }}>
+              <select id="opa-date-doctor" disabled={!selecting || requestPending || preview.length > 0} value={doctor} onChange={event => { const next = event.target.value; setDoctor(next); chooseStructure(preferredStructure(next)?.id || ""); }}>
                 <option>&lt;ALL&gt;</option>{DOCTORS.map(name => <option key={name}>{name}</option>)}
               </select>
               <label htmlFor="opa-date-structure">Structure Name</label>
               <div className="slot-structure-row">
-                <select id="opa-date-structure" disabled={!selecting || !choices.length || preview.length > 0} value={structure?.id || ""} onChange={event => chooseStructure(event.target.value)}>
+                <select id="opa-date-structure" disabled={!selecting || requestPending || !choices.length || preview.length > 0} value={structure?.id || ""} onChange={event => chooseStructure(event.target.value)}>
                   {!choices.length && <option value=""></option>}
                   {choices.map(item => <option key={item.id} value={item.id}>{structures.indexOf(item) + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}
                 </select>
-                <button type="button" disabled={!selecting || !structure || preview.length > 0} onClick={() => setShowTemplate(true)}>Show</button>
+                <button type="button" disabled={!selecting || requestPending || !structure || preview.length > 0} onClick={showDateTemplate}>Show</button>
               </div>
               <label>Week-Days</label>
               <div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" checked={Boolean(selecting && structure?.days.includes(day))} disabled readOnly />{day}</label>)}</div>
@@ -1335,14 +1802,14 @@ function FixDateToDoctorTab({ structures }) {
             <div className="opa-date-manager-fields">
               <span>Current Hospital Date</span><span>{dateForDisplay(today).replaceAll("-", "/")} - {weekday(today)}</span>
               <span>Auto-Create Date Structure<br />with Day-Closure Module</span>
-              <div className="patient-app-row-react"><button type="button" role="switch" aria-label="Auto-create date structure" aria-checked={autoCreate} onClick={() => setAutoCreate(value => !value)}>{autoCreate ? "Enabled" : "Disabled"}</button></div>
+              <div className="patient-app-row-react"><button type="button" role="switch" aria-label="Auto-create date structure" aria-checked={autoCreate} disabled={!selecting || requestPending} onClick={toggleAutoCreate}>{autoCreate ? "Enabled" : "Disabled"}</button></div>
               <label htmlFor="opa-date-days">Pre-Booking Days</label>
-              <div><input id="opa-date-days" type="number" min="1" max="366" value={days} onChange={event => { dateRangeEdited.current = true; setDays(event.target.value); resetPreview(); }} /> Days</div>
+              <div><input id="opa-date-days" type="number" min="1" max="366" value={days} disabled={!selecting || requestPending} onChange={event => { setDays(event.target.value); resetPreview(); }} /> Days</div>
               <span>Pre-Booking Dates</span>
               <div className="opa-date-range">
-                <label htmlFor="opa-date-from">From</label><input id="opa-date-from" type="date" value={startDate} onChange={event => { dateRangeEdited.current = true; setStartDate(event.target.value); resetPreview(); }} /><small>{weekday(startDate)}</small>
+                <label htmlFor="opa-date-from">From</label><input id="opa-date-from" type="date" value={startDate} disabled={!selecting || requestPending} onChange={event => { setStartDate(event.target.value); resetPreview(); }} /><small>{weekday(startDate)}</small>
                 <label htmlFor="opa-date-to">To</label><input id="opa-date-to" type="date" value={endDate} readOnly /><small>{weekday(endDate)}</small>
-                <button type="button" disabled={!bookingDates.length} onClick={generatePreview}>Generate</button>
+                <button type="button" disabled={!selecting || requestPending || !bookingDates.length || resolvedDoctor === "<ALL>"} onClick={generatePreview}>Generate</button>
               </div>
             </div>
             <div className="opa-date-preview">
@@ -1350,14 +1817,14 @@ function FixDateToDoctorTab({ structures }) {
               <div className="opa-date-preview-body">
                 {preview.length ? preview.map((item, index) => (
                   <div key={item.date} className="opa-date-preview-row" data-status={bookingStatus(item.date)}>
-                    <span><input type="checkbox" aria-label={`Include ${formatDate(item.date)}`} checked={includedDates.includes(item.date)} onChange={() => toggleDate(item.date)} />{index + 1}</span>
+                    <span><input type="checkbox" aria-label={`Include ${formatDate(item.date)}`} checked={includedDates.includes(item.date)} disabled={requestPending || hasDifferentStructure(item)} onChange={() => toggleDate(item.date)} />{index + 1}</span>
                     <span><button type="button" aria-pressed={selectedDate === item.date} onClick={() => setSelectedDate(item.date)}>{formatDate(item.date)} {weekday(item.date)}</button></span>
                     <span>{item.doctor}</span><span>{bookingStatus(item.date)}</span>
                     <span>{weekday(item.date)} {new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(item.date))}</span>
                   </div>
                 )) : <p>Click Generate to prepare the Doctor-Slot-Date preview.</p>}
               </div>
-              <footer><button type="button" disabled={!includedDates.length} onClick={createStructures}>Create Structure</button></footer>
+              <footer><button type="button" disabled={requestPending || !includedDates.length} onClick={createStructures}>Create Structure</button></footer>
             </div>
           </section>
         </div>
@@ -1392,7 +1859,7 @@ function FixDateToDoctorTab({ structures }) {
       </section>
       <section className="slot-operations-panel-react">
         <header><h2>Appointment Slots</h2>{row && <><span className="opa-dated-selected-date">{formatDate(row.date)} - {weekday(row.date)}</span><span className="opa-dated-selected-status" data-status={bookingStatus(row.date)}>{bookingStatus(row.date)}</span></>}</header>
-        {activeSlots && <DatedAppointmentGrid slots={activeSlots} archived={bookingStatus(row.date) === "Archived"} showSampleTimes={row.archivedSample} />}
+        {activeSlots && <DatedAppointmentGrid slots={activeSlots} archived={bookingStatus(row.date) === "Archived"} />}
       </section>
     </div>
   );
@@ -1406,17 +1873,31 @@ export default function OPAppointmentsScreen() {
   const [booking, setBooking] = useState(createInitialBooking);
   const [slots, setSlots] = useState([]);
   const [selectedToken, setSelectedToken] = useState("");
-  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [appointmentDialog, setAppointmentDialog] = useState(null);
   const [structures, setStructures] = useState(createBuiltInStructures);
-  const confirmAppointment = patch => { setBooking(current => ({ ...current, ...patch, status: "booked" })); setShowConfirmation(true); };
+  const [slotOperations, setSlotOperations] = useState(null);
+  const [slotSettingsError, setSlotSettingsError] = useState("");
+  const [slotSettingsAttempt, setSlotSettingsAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSlotSettingsError("");
+    Promise.all([
+      slotSettingsRequest("slot-structures", "GET", undefined, controller.signal),
+      slotSettingsRequest("slot-operations", "GET", undefined, controller.signal),
+    ]).then(([data, operations]) => {
+        if (controller.signal.aborted) return;
+        setStructures(mergeSlotStructures(data));
+        setSlotOperations(operations);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setSlotSettingsError(error.message);
+      });
+    return () => controller.abort();
+  }, [slotSettingsAttempt]);
+  const confirmAppointment = patch => { setBooking(current => ({ ...current, ...patch, status: "booked" })); setAppointmentDialog("confirmation"); };
   useEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
   }, [activeTab]);
-  useEffect(() => {
-    if (!showConfirmation) return undefined;
-    const timer = window.setTimeout(() => setShowConfirmation(false), 5000);
-    return () => window.clearTimeout(timer);
-  }, [showConfirmation]);
 
   return (
     <main className="op-appointments-screen opa-shared-shell opa-appointment-reference">
@@ -1439,11 +1920,56 @@ export default function OPAppointmentsScreen() {
         <div ref={contentRef} className="opa-content">
           {activeTab === "Appointment" && <AppointmentTab booking={booking} setBooking={setBooking} patient={patient} setPatient={setPatient} slots={slots} setSlots={setSlots} selectedToken={selectedToken} setSelectedToken={setSelectedToken} structures={structures} confirmAppointment={confirmAppointment} />}
           {activeTab === "Preliminary Checkup" && <PreliminaryCheckupTab booking={booking} setBooking={setBooking} />}
-          {activeTab === "Slot Structure" && <SlotStructureTab structures={structures} setStructures={setStructures} />}
-          {activeTab === "Fix Date to Doctor" && <FixDateToDoctorTab structures={structures} />}
+          {activeTab === "Slot Structure" && (slotOperations ? (
+            <SlotStructureTab structures={structures} setStructures={setStructures} operations={slotOperations} setOperations={setSlotOperations} />
+          ) : slotSettingsError ? (
+            <p role="alert">{slotSettingsError} <button type="button" onClick={() => setSlotSettingsAttempt(attempt => attempt + 1)}>Retry</button></p>
+          ) : <p role="status">Loading slot settings…</p>)}
+          {activeTab === "Fix Date to Doctor" && <FixDateToDoctorTab structures={structures} setStructures={setStructures} />}
         </div>
       </div>
-      {showConfirmation && <div className="opa-modal" role="dialog" aria-modal="true"><section className="opa-confirm-card"><button type="button" className="opa-confirm-close" aria-label="Close confirmation" onClick={() => setShowConfirmation(false)}><X size={16} /></button><div className="opa-confirm-head"><Check size={32} /><div><h2>Appointment confirmed successfully</h2><p>The selected token is booked and reminders are scheduled.</p></div></div><div className="opa-confirm-summary"><span>Patient</span><strong>{patient?.name}</strong><span>Doctor</span><strong>{booking.doctor}</strong><span>Appointment Date</span><strong>{booking.date}</strong><span>Token</span><strong>{booking.token}</strong><span>Time Slot</span><strong>{booking.time}</strong><span>Reporting Time</span><strong>{booking.reportingTime}</strong></div><footer className="opa-confirm-actions"><button type="button" onClick={() => setShowConfirmation(false)}>View Appointment</button><button type="button" className="primary" onClick={() => { setShowConfirmation(false); setPatient(null); setSlots([]); setSelectedToken(""); setBooking(createInitialBooking()); }}>New Appointment</button></footer></section></div>}
+      {appointmentDialog && (
+        <div className="opa-modal" role="dialog" aria-modal="true" aria-labelledby="opa-appointment-dialog-title">
+          <section className="opa-confirm-card">
+            <button type="button" className="opa-confirm-close" aria-label="Close appointment dialog" onClick={() => setAppointmentDialog(null)}><X size={16} /></button>
+            <div className="opa-confirm-head">
+              {appointmentDialog === "confirmation" && <Check size={32} />}
+              <div>
+                <h2 id="opa-appointment-dialog-title">{appointmentDialog === "details" ? "Appointment Details" : "Appointment confirmed successfully"}</h2>
+                {appointmentDialog === "confirmation" && <p>The selected token is booked.</p>}
+              </div>
+            </div>
+            <div className="opa-confirm-summary">
+              <span>Patient</span><strong>{patient?.name}</strong>
+              <span>Doctor</span><strong>{booking.doctor}</strong>
+              <span>Appointment Date</span><strong>{booking.date}</strong>
+              <span>Token</span><strong>{booking.token}</strong>
+              <span>Time Slot</span><strong>{booking.time}</strong>
+              <span>Reporting Time</span><strong>{booking.reportingTime}</strong>
+              {appointmentDialog === "details" && <>
+                <span>Phone</span><strong>{patient?.phone || "—"}</strong>
+                <span>Address</span><strong>{patient?.address || "—"}</strong>
+              </>}
+            </div>
+            <footer className="opa-confirm-actions">
+              {appointmentDialog === "details" ? (
+                <button type="button" onClick={() => setAppointmentDialog(null)}>Close</button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => setAppointmentDialog("details")}>View Appointment</button>
+                  <button type="button" className="primary" onClick={() => {
+                    setAppointmentDialog(null);
+                    setPatient(null);
+                    setSlots([]);
+                    setSelectedToken("");
+                    setBooking(createInitialBooking());
+                  }}>New Appointment</button>
+                </>
+              )}
+            </footer>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
@@ -1462,7 +1988,7 @@ const appointmentFlowStyles = `
 .opa-flow-title h2,.opa-appointment-flow .opa-booking-head h2{margin:0;color:#102b42;font-size:18px;font-weight:800}
 .opa-flow-title p{margin:1px 0 0;color:#426075;font-size:10px}
 .opa-appointment-flow .opa-booking-actions button{height:25px;border-radius:2px;background:#f3f6f8;color:#9aa6b2;border:1px solid #cbd5df;padding:0 9px;font-size:12px}
-.opa-appointment-flow .opa-booking-actions button.active,.opa-appointment-flow .opa-booking-actions button:not(:disabled):nth-child(n+4):not(.add){background:#07858a;border-color:#07858a;color:#fff}
+.opa-appointment-flow .opa-booking-actions button.active,.opa-appointment-flow .opa-booking-actions button:not(:disabled):nth-child(n+4):not(.add, .opa-cancel-button){background:#07858a;border-color:#07858a;color:#fff}
 .opa-appointment-flow .opa-booking-actions button.add{width:25px;padding:0;background:#e7fff0;border-color:#008c4a;color:#008c4a;font-size:16px}
 .opa-appointment-flow .opa-request-box{height:312px;min-height:312px;margin:8px;border:1px solid #d2dce6;background:#fff}
 .opa-appointment-flow .opa-request-title{height:42px;background:#f4f8fb}
@@ -1482,7 +2008,7 @@ const appointmentFlowStyles = `
 .opa-patient-photo-card{position:absolute;right:56px;top:132px;width:102px;text-align:center;color:#dc2626;font-size:11px;border:1px solid #d6dbe2;border-radius:3px;background:#fff;overflow:hidden}
 .opa-patient-avatar{width:100px;height:106px;border:0;display:block;object-fit:cover;background:#f7dce8}
 .opa-patient-photo-card strong{display:flex;align-items:center;justify-content:center;min-height:20px;padding:2px 3px;font-size:11px;line-height:1.15;color:#d60000;font-weight:500;text-align:center}
-.opa-master-address{grid-column:1 / span 3;grid-row:6;width:335px;height:50px;border:1px solid #111!important;background:#fff!important;resize:none;white-space:pre-line;padding:5px 7px!important;overflow:hidden;font-size:11px;line-height:1.25}
+.opa-master-address{grid-column:1 / span 3;grid-row:6;width:335px;min-height:50px;border:1px solid #cbd5df;background:#f3f6fa;white-space:pre-line;padding:5px 7px;overflow-wrap:anywhere;font-size:11px;line-height:1.25}
 .opa-reporting-box{margin:16px 8px 0;border:1px solid #d2dce6;background:#fff}
 .opa-reporting-head{height:42px;display:flex;align-items:center;justify-content:space-between;background:#f4f8fb;border-bottom:1px solid #d2dce6;padding:0 8px}
 .opa-reporting-head strong{font-size:13px;color:#102b42}.opa-reporting-head select{width:112px;height:28px}
