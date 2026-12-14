@@ -1,7 +1,7 @@
+import { patientReports } from "./patientQueueData";
 import { useState, useEffect, useMemo } from "react";
 import { Calendar } from "lucide-react";
 import PatientCardDetails from "./PatientCardDetails";
-import { REPORTS } from "./patientQueueData";
 import PatientCardFilter from "./PatientCardFilter";
 import { matchesPatientFilter } from "./patientFilterUtils";
 
@@ -55,7 +55,7 @@ function ReportsPanel({ panelHeight, patients = [], onSelectPatient }) {
   const headerH = 50;
   const [selectedDate, setSelectedDate] = useState("");
   const [showCalendar, setShowCalendar] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(() => parseDateKey(REPORTS[0]?.date) || new Date());
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [query, setQuery] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -67,14 +67,15 @@ function ReportsPanel({ panelHeight, patients = [], onSelectPatient }) {
   // Patient name comes from the real patients list (by patientId), not a
   // positional match against a separate array — REPORTS can grow independently.
   const patientFor = (patientId) => patients.find(patient => patient.id === patientId) || { id: patientId, name: patientId };
-  const filteredReports = REPORTS.filter(report => (!selectedDate || report.date === selectedDate)
+  const reports = patients.flatMap(patient => patientReports(patient).map(report => ({ ...report, patientId: patient.id })));
+  const filteredReports = reports.filter(report => (!selectedDate || report.date === selectedDate)
     && matchesPatientFilter(patientFor(report.patientId), query, [report.report, report.type, report.status]));
 
-  const reportDateCounts = useMemo(() => REPORTS.reduce((map, report) => {
+  const reportDateCounts = useMemo(() => reports.reduce((map, report) => {
     if (!report.date) return map;
     map.set(report.date, (map.get(report.date) || 0) + 1);
     return map;
-  }, new Map()), []);
+  }, new Map()), [reports]);
 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();

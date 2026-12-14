@@ -46,8 +46,7 @@ const BOTTOM_MARGIN = 16;
 // Translucent tint of a token color (works with CSS variables). pct like "14%".
 const tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}, transparent)`;
 
-export default function RightSidebar({ activePanel, onPanelChange, onHoverChange, patients, onSelectPatient }) {
-  const [removedEmergencyIds, setRemovedEmergencyIds] = useState([]);
+export default function RightSidebar({ activePanel, onPanelChange, onHoverChange, patients, onSelectPatient, onDismissEmergency }) {
   const [hoveredKey,  setHoveredKey]  = useState(null);
   const [panelTop,    setPanelTop]    = useState(0);
   const [panelHeight, setPanelHeight] = useState(480);
@@ -109,9 +108,9 @@ export default function RightSidebar({ activePanel, onPanelChange, onHoverChange
         content = <ParkedPatientsPanel panelHeight={panelHeight} patients={patients} onSelectPatient={patient => { onSelectPatient(patient); onPanelChange(null); }} />;
         break;
       case "emergency":
-        content = <EmergencyPatientsPanel panelHeight={panelHeight} patients={patients} removedIds={removedEmergencyIds}
+        content = <EmergencyPatientsPanel panelHeight={panelHeight} patients={patients} removedIds={[]}
           onSelectPatient={patient => { onSelectPatient(patient); onPanelChange(null); }}
-          onRemove={id => setRemovedEmergencyIds(ids => [...new Set([...ids, id])])} />;
+          onRemove={onDismissEmergency} />;
         break;
       case "reports":
         content = <ReportsPanel panelHeight={panelHeight} patients={patients} onSelectPatient={patient => { onSelectPatient(patient); onPanelChange(null); }} />;

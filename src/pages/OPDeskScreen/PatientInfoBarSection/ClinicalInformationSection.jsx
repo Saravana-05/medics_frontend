@@ -121,8 +121,9 @@ export default function ClinicalInformationSection({ patient, isInline = false, 
   const [toast, setToast] = useState(null);
 
   const handleSave = (key, newValue, label) => {
-    onUpdatePatientField?.(key, newValue);
-    setToast({ label, value: newValue });
+    Promise.resolve(onUpdatePatientField?.(key, newValue)).then(saved => {
+      if (saved !== false) setToast({ label, value: newValue });
+    });
   };
 
   // Define clinical cards

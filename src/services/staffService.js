@@ -1,6 +1,7 @@
 // src/services/staffService.js
 import axios from 'axios';
-import { API_BASE_URL } from '../config/apiConfig';
+import { readActiveBook } from "./bookService";
+import { API_BASE_URL, BOOKS_API_BASE_URL } from '../config/apiConfig';
 
 // Get all staff members
 export const getAllStaff = async () => {
@@ -124,12 +125,7 @@ export const deleteStaff = async (id) => {
   }
 };
 
-const PERSONNEL_API = API_BASE_URL.replace(/\/+$/, "") + "/api/staff";
-const personnelApi = axios.create({ baseURL: PERSONNEL_API });
-const profileKey = "emedics-personnel-profile-crud-v1";
-const historyKey = "emedics-personnel-history-v1";
-const bundleKey = "emedics-personnel-transaction-v29";
-
+const PERSONNEL_API = BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/staff";
 const workbookFields = {
   email: "E-Mail",
   care_of_phone_1: "Care_Of_Phone-1",
@@ -162,37 +158,30 @@ function workbookRecord(data) {
   };
 }
 
-personnelApi.interceptors.response.use(undefined, (error) => {
+function personnelError(error) {
   const detail = error.response?.data?.detail;
   return Promise.reject(new Error(
     typeof detail === "string" ? detail : "Personnel request failed. Check the backend and try again.",
     { cause: error },
   ));
-});
+}
 
 export async function createPersonnelReferenceStorage(signal) {
+  const bookCode = readActiveBook()?.book_code;
+  if (!bookCode) throw new Error("Open a book first.");
+  const api = axios.create({ baseURL: PERSONNEL_API, headers: { "X-Book-Code": bookCode } });
+  api.interceptors.response.use(undefined, personnelError);
   const [{ data: directory }, { data: lookups }] = await Promise.all([
-    personnelApi.get("", { params: { include_hidden: true, include_history: true }, signal }),
-    personnelApi.get("/lookups", { signal }),
+    api.get("", { params: { include_hidden: true, include_history: true }, signal }),
+    api.get("/lookups", { signal }),
   ]);
   const records = directory.staff.map(workbookRecord);
   const revisions = new Map(records.map((record) => [record.profile.Staff_ID, record.revision]));
-  const bundle = {
-    Staff_Profile: records.map((record) => record.profile),
-    Designation_History: records.flatMap((record) => record.designations),
-    Qualification_History: records.flatMap((record) => record.qualifications),
-  };
-
   return {
     lookups,
-    getItem(key) {
-      if (key === profileKey) return JSON.stringify(bundle.Staff_Profile);
-      if (key === historyKey || key === bundleKey) return JSON.stringify(bundle);
-      return null;
-    },
-    setItem() {
-      // The reference controller's initialization mirrors are in memory only.
-    },
+    profiles: records.map(record => record.profile),
+    designations: records.flatMap(record => record.designations),
+    qualifications: records.flatMap(record => record.qualifications),
     async save(profile, designations, qualifications) {
       const id = profile.Staff_ID;
       const values = apiRow(profile);
@@ -205,8 +194,8 @@ export async function createPersonnelReferenceStorage(signal) {
         expected_revision: revisions.get(id),
       };
       const { data } = revisions.has(id)
-        ? await personnelApi.put("/" + encodeURIComponent(id), payload)
-        : await personnelApi.post("", payload);
+        ? await api.put("/" + encodeURIComponent(id), payload)
+        : await api.post("", payload);
       const result = workbookRecord(data);
       revisions.set(data.staff_id, data.revision);
       if (profile.Photo?.startsWith("data:image/")) {
@@ -214,7 +203,7 @@ export async function createPersonnelReferenceStorage(signal) {
           const image = await fetch(profile.Photo).then((response) => response.blob());
           const form = new FormData();
           form.append("file", image, "photo");
-          const { data: uploaded } = await personnelApi.post("/" + encodeURIComponent(data.staff_id) + "/photo", form);
+          const { data: uploaded } = await api.post("/" + encodeURIComponent(data.staff_id) + "/photo", form);
           result.profile.Photo = uploaded.photo;
           revisions.set(data.staff_id, uploaded.revision);
         } catch (failure) {
@@ -224,25 +213,25 @@ export async function createPersonnelReferenceStorage(signal) {
       return result;
     },
     async hide(id) {
-      await personnelApi.delete("/" + encodeURIComponent(id));
-      const { data } = await personnelApi.get("/" + encodeURIComponent(id));
+      await api.delete("/" + encodeURIComponent(id));
+      const { data } = await api.get("/" + encodeURIComponent(id));
       revisions.set(id, data.revision);
       return workbookRecord(data);
     },
     photoUrl(id) {
-      return PERSONNEL_API + "/" + encodeURIComponent(id) + "/photo";
+      return PERSONNEL_API + "/" + encodeURIComponent(id) + "/photo?book=" + encodeURIComponent(bookCode);
     },
     async uploadDocument(id, kind, historyId, file) {
       const form = new FormData();
       form.append("kind", kind);
       form.append("history_id", historyId);
       form.append("file", file, file.name || "document.pdf");
-      const { data } = await personnelApi.post("/" + encodeURIComponent(id) + "/documents", form);
+      const { data } = await api.post("/" + encodeURIComponent(id) + "/documents", form);
       revisions.set(id, data.revision);
       return data.filename;
     },
     async readDocument(id, name) {
-      const { data } = await personnelApi.get(
+      const { data } = await api.get(
         "/" + encodeURIComponent(id) + "/documents/" + encodeURIComponent(name), { responseType: "blob" },
       );
       return data;

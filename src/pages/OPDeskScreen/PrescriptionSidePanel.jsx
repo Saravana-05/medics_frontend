@@ -2,28 +2,15 @@ import { useState, useRef } from "react";
 import { Plus, Search, Eye, Edit2, X, Upload, FileText, ArrowRightCircle, CheckCircle2, ListFilter } from "lucide-react";
 import useFillRowCount from "../../hooks/useFillRowCount";
 
-import drugGroups from "../../data/drugGroups.json";
-import labGroups from "../../data/labGroups.json";
-import serviceFiles from "../../data/serviceFiles.json";
-import carePlanTemplatesSeed from "../../data/carePlanTemplates.json";
-import doctors from "../../data/doctors.json";
-import medicineList from "../../data/medicines.json";
-import labTestList from "../../data/labTest.json";
-import medConditionList from "../../data/medConditions.json";
+import { useDeskEntries } from "../../services/clinicalWorkspace";
 
-const GROUP_LIST_SEEDS = { drugGroups, labGroups };
-// Which real catalog backs each tab's group-list picker — keyed by config.searchSource.
-const CATALOG_SOURCES = { medicines: medicineList, lab_tests: labTestList, med_conditions: medConditionList };
-
-/* Row height (px) — matches Previous Information's / other grids' fixed row height
-   so all top-level columns line up. */
 const ROW_HEIGHT_PX = 32;
 
 /* ── Centered modal, reused for both "add title" (group-list) and "upload file" (file-manager) ── */
 function SidePanelModal({ title, accentColor, accentLight, textAccent, children, footer, onCancel }) {
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onCancel}>
-      <div className="rounded-lg shadow-xl w-full max-w-sm" style={{ background: "var(--color-surface)", border: `1px solid ${accentColor}` }} onClick={e => e.stopPropagation()}>
+      <div className="mx-3 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-lg shadow-xl w-full max-w-sm" style={{ background: "var(--color-surface)", border: `1px solid ${accentColor}` }} onClick={e => e.stopPropagation()}>
         <div className="px-4 py-3 border-b" style={{ borderColor: "var(--color-border)", background: accentLight }}>
           <span className="text-sm font-bold" style={{ color: textAccent || accentColor }}>{title}</span>
         </div>
@@ -91,7 +78,8 @@ function GroupListPanel({
   // draft started), so no separate add-entry UI is built here.
   draftActive = false, draftTitle = "", draftItems = [], onStartDraft, onSaveDraft, onCancelDraft,
 }) {
-  const [entries, setEntries] = useState(() => GROUP_LIST_SEEDS[sidePanel.dataFile] || []);
+  const { entries, save, remove, error } = useDeskEntries(sidePanel.dataFile);
+  const doctors = [...new Set(entries.map(entry => entry.doctor).filter(Boolean))];
   const [searchTerm, setSearchTerm] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("All Doctors");
   const [modalMode, setModalMode] = useState(null); // null | "add" | { id, title, days, medicines } | { id, title, metrics }
@@ -113,20 +101,29 @@ function GroupListPanel({
   const hasDaysField = metricCount > 1;
   const metricsFor = e => e.medicines ? (hasDaysField ? [e.days, e.medicines.length] : [e.medicines.length]) : e.metrics;
 
-  const handleAdd = (title, metrics, medicines, remarks) => {
-    setEntries(prev => [...prev, {
-      id: Date.now(), title, doctor: doctorFilter === "All Doctors" ? doctors[0] : doctorFilter,
-      ...(sidePanel.medicinePicker ? { ...(hasDaysField ? { days: metrics[0] } : {}), medicines: medicines || [] } : { metrics }),
-      ...(sidePanel.remarksField ? { remarks: remarks || "" } : {}),
-    }]);
-    onGroupSaved?.(`"${title}" group of ${typeLabel.toLowerCase() || "items"} saved!`);
-  };
-  const handleModify = (id, title, metrics, medicines, remarks) => setEntries(prev => prev.map(e => e.id === id ? {
-    ...e, title,
-    ...(sidePanel.medicinePicker ? { ...(hasDaysField ? { days: metrics[0] } : {}), medicines: medicines || [] } : { metrics }),
+  const groupValues = (title, metrics, medicines, remarks) => ({
+    title,
+    ...(sidePanel.medicinePicker
+      ? { ...(hasDaysField ? { days: metrics[0] } : {}), medicines: medicines || [] }
+      : { metrics }),
     ...(sidePanel.remarksField ? { remarks: remarks || "" } : {}),
-  } : e));
-  const handleDelete = id => { if (window.confirm("Delete this entry?")) { setEntries(prev => prev.filter(e => e.id !== id)); setAppliedIds(prev => prev.filter(x => x !== id)); } };
+  });
+  const handleAdd = async (title, metrics, medicines, remarks) => {
+    const saved = await save({
+      ...groupValues(title, metrics, medicines, remarks),
+      doctor: doctorFilter === "All Doctors" ? "" : doctorFilter,
+    });
+    if (saved) onGroupSaved?.("Group saved.");
+    return saved;
+  };
+  const handleModify = (id, title, metrics, medicines, remarks) => save({
+    ...entries.find(entry => entry.id === id), ...groupValues(title, metrics, medicines, remarks),
+  });
+  const handleDelete = async id => {
+    if (window.confirm("Delete this entry?") && await remove(id)) {
+      setAppliedIds(prev => prev.filter(value => value !== id));
+    }
+  };
   const handleView = e => alert(`${e.title}\n${sidePanel.columns.slice(1).map((c, i) => `${c}: ${metricsFor(e)[i]}`).join(" · ")}${e.medicines ? `\n\n${sidePanel.pickerLabel || "Items"}: ${e.medicines.join(", ")}` : ""}${e.remarks ? `\n\nRemarks: ${e.remarks}` : ""}`);
   // Clicking Use toggles: first click applies the group (loads its items into
   // the grid), clicking again on an already-applied group reverts it (removes
@@ -140,17 +137,16 @@ function GroupListPanel({
   // New Group, step 2: title confirmed → tell OPDeskScreen to start capturing
   // into the main grid's own add-row instead of opening a second modal here.
   const startDraft = title => { setModalMode(null); setDraftDays("1"); onStartDraft?.(title); };
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     if (!draftActive || draftItems.length === 0) return;
     const metrics = hasDaysField ? [parseInt(draftDays, 10) || 0, draftItems.length] : [draftItems.length];
-    handleAdd(draftTitle, metrics, draftItems, "");
-    onSaveDraft?.();
+    if (await handleAdd(draftTitle, metrics, draftItems.map(item => item.name || item), "")) onSaveDraft?.();
   };
 
   return (
     <>
       <PanelHeader icon={icon} title={sidePanel.title} accentColor={accentColor} accentLight={accentLight} accentText={accentText} textAccent={textAccent} headerColor={headerColor} headerLight={headerLight}
-        subtitle={`${entries.length} ${sidePanel.itemLabel}`}
+        subtitle={error || entries.length + " " + sidePanel.itemLabel}
         searchTerm={searchTerm} onSearchChange={setSearchTerm} />
 
       <div className="table-header-text flex items-center border-b flex-shrink-0" style={{ background: "var(--color-primary-muted)", borderColor: "var(--color-border)", height: "34px", boxSizing: "border-box" }}>
@@ -451,7 +447,7 @@ function ReportViewPanel({ sidePanel, accentColor, accentLight, icon, reportItem
 /* ── "entry-mirror" panel type (IP Time): a live, read-only reflection of the
    left grid's own entries — Entry Type / Subject / Notes per row — not an
    aggregated group list. Adding/editing happens in the main grid only. ── */
-function EntryMirrorPanel({ sidePanel, accentColor, accentLight, accentText = "white", textAccent, headerColor, headerLight, icon, mirrorItems = [] }) {
+function EntryMirrorPanel({ sidePanel, accentColor, accentLight, accentText = "white", textAccent, headerColor, headerLight, icon, mirrorItems = [], onEditMirror, onRemoveMirror }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [entryTypeFilter, setEntryTypeFilter] = useState("All Types");
   const [selectedId, setSelectedId] = useState(null);
@@ -463,9 +459,9 @@ function EntryMirrorPanel({ sidePanel, accentColor, accentLight, accentText = "w
     : byType;
   const fillRowCount = useFillRowCount(rowsScrollRef, ROW_HEIGHT_PX, filtered.length);
   const entryTypes = [...new Set(mirrorItems.map(it => it.entryType).filter(Boolean))];
-  const handleLoad = item => alert(`Loaded: ${item.display?.primaryLine || item.entryType || "Entry"}`);
-  const handleEdit = item => alert(`Edit: ${item.display?.primaryLine || item.entryType || "Entry"}`);
-  const handleDelete = item => alert(`Delete: ${item.display?.primaryLine || item.entryType || "Entry"}`);
+  const handleLoad = item => onEditMirror?.(item);
+  const handleEdit = item => onEditMirror?.(item);
+  const handleDelete = item => onRemoveMirror?.(item);
 
   const handleView = item => alert(`${item.entryType || "—"}\nSubject: ${item.display?.primaryLine || "—"}\nNotes: ${item.notes || "—"}`);
 
@@ -520,7 +516,7 @@ function EntryMirrorPanel({ sidePanel, accentColor, accentLight, accentText = "w
 
 /* ── "file-manager" panel type (Services) ── */
 function FileManagerPanel({ sidePanel, accentColor, accentLight, accentText = "white", textAccent, headerColor, headerLight, icon }) {
-  const [files, setFiles] = useState(serviceFiles);
+  const { entries: files, save, remove, error, setError } = useDeskEntries("serviceFiles");
   const [fileTypeFilter, setFileTypeFilter] = useState("All Types");
   const [searchTerm, setSearchTerm] = useState("");
   const [showUpload, setShowUpload] = useState(false);
@@ -533,38 +529,52 @@ function FileManagerPanel({ sidePanel, accentColor, accentLight, accentText = "w
 
   const formatBytes = bytes => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)}KB` : `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
 
-  const handleFilePick = e => {
-    const picked = Array.from(e.target.files || []);
-    if (picked.length === 0) return;
-    const now = new Date();
-    const pad = n => String(n).padStart(2, "0");
-    const dtTime = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${String(now.getFullYear()).slice(2)} ${pad(now.getHours() % 12 || 12)}.${pad(now.getMinutes())}${now.getHours() >= 12 ? "PM" : "AM"}`;
-    const totalSize = picked.reduce((sum, f) => sum + f.size, 0);
-    // One upload action = one row, however many files were picked in it — the
-    // No. column marks it with a trailing "+" only when it holds more than one file.
-    setFiles(prev => [...prev, {
-      id: Date.now(),
-      fileName: picked[0].name.replace(/\.[^/.]+$/, ""),
-      fileCount: picked.length,
-      type: (picked[0].name.split(".").pop() || "FILE").toUpperCase(),
-      size: formatBytes(totalSize),
-      dtTime,
-    }]);
-    setShowUpload(false);
+  const handleFilePick = async event => {
+    const picked = Array.from(event.target.files || []);
+    if (!picked.length) return;
+    if (picked.reduce((sum, file) => sum + file.size, 0) > 5 * 1024 * 1024) {
+      setError("Select up to 5 MiB of files.");
+      return;
+    }
+    try {
+      const attachments = await Promise.all(picked.map(file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Unable to read selected file."));
+        reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(",")[1] });
+        reader.readAsDataURL(file);
+      })));
+      if (await save({
+        fileName: picked[0].name, fileCount: picked.length,
+        type: (picked[0].name.split(".").pop() || "FILE").toUpperCase(),
+        size: formatBytes(picked.reduce((sum, file) => sum + file.size, 0)),
+        dtTime: new Date().toLocaleString(), attachments,
+      })) setShowUpload(false);
+    } catch (failure) {
+      setError(failure.message);
+    }
   };
-
-  const handleDelete = id => { if (window.confirm("Delete this file?")) setFiles(prev => prev.filter(f => f.id !== id)); };
-  const handleViewFile = file => alert(`File Name: ${file.fileName}\nType: ${file.type}\nSize: ${file.size}\nDate-Time: ${file.dtTime}`);
-  const handleLoadFile = file => alert(`Loaded: ${file.fileName}`);
+  const handleDelete = id => { if (window.confirm("Delete this file?")) remove(id); };
+  const handleViewFile = file => window.alert([file.fileName, file.type, file.size, file.dtTime].join("\n"));
+  const handleLoadFile = file => {
+    for (const attachment of file.attachments ?? []) {
+      const bytes = Uint8Array.from(atob(attachment.data), char => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = attachment.name;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  };
   const handleEditFile = file => {
     const nextName = window.prompt("Modify file name", file.fileName);
-    if (nextName?.trim()) setFiles(prev => prev.map(item => item.id === file.id ? { ...item, fileName: nextName.trim() } : item));
+    if (nextName?.trim()) save({ ...file, fileName: nextName.trim() });
   };
 
   return (
     <>
       <PanelHeader icon={icon} title={sidePanel.title} accentColor={accentColor} accentLight={accentLight} accentText={accentText} textAccent={textAccent} headerColor={headerColor} headerLight={headerLight}
-        subtitle={`${files.length} File${files.length !== 1 ? "s" : ""}`}
+        subtitle={error || files.length + " files"}
         searchTerm={searchTerm} onSearchChange={setSearchTerm} />
 
       <div className="table-header-text flex items-center border-b flex-shrink-0" style={{ background: "var(--color-primary-muted)", borderColor: "var(--color-border)", height: "34px", boxSizing: "border-box" }}>
@@ -637,7 +647,7 @@ function FileManagerPanel({ sidePanel, accentColor, accentLight, accentText = "w
    templates — Speciality / Med. Condition / Milestones / Period — distinct
    from Drug/Lab's medicine-picker group-list shape. ── */
 function CarePlanListPanel({ sidePanel, accentColor, accentLight, accentText = "white", textAccent, headerColor, headerLight, icon }) {
-  const [entries, setEntries] = useState(carePlanTemplatesSeed);
+  const { entries, save, remove, error } = useDeskEntries("carePlanTemplates");
   const [specialityFilter, setSpecialityFilter] = useState("All Specialities");
   const [searchTerm, setSearchTerm] = useState("");
   const [showColumnMenu, setShowColumnMenu] = useState(false);
@@ -657,21 +667,18 @@ function CarePlanListPanel({ sidePanel, accentColor, accentLight, accentText = "
   ];
   const fillRowCount = useFillRowCount(rowsScrollRef, ROW_HEIGHT_PX, filtered.length);
 
-  const handleSave = (speciality, condition, milestones, period) => {
-    if (modalMode === "add") {
-      setEntries(prev => [...prev, { id: Date.now(), speciality, condition, milestones, period }]);
-    } else {
-      setEntries(prev => prev.map(e => e.id === modalMode.id ? { ...e, speciality, condition, milestones, period } : e));
+  const handleSave = async (speciality, condition, milestones, period) => {
+    if (await save({ id: modalMode === "add" ? undefined : modalMode.id, speciality, condition, milestones, period })) {
+      setModalMode(null);
     }
-    setModalMode(null);
   };
-  const handleDelete = id => { if (window.confirm("Delete this template?")) setEntries(prev => prev.filter(e => e.id !== id)); };
+  const handleDelete = id => { if (window.confirm("Delete this template?")) remove(id); };
   const handleView = e => alert(`${e.condition}\nSpeciality: ${e.speciality}\nMilestones: ${e.milestones}\nPeriod: ${e.period}`);
 
   return (
     <>
       <PanelHeader icon={icon} title={sidePanel.title} accentColor={accentColor} accentLight={accentLight} accentText={accentText} textAccent={textAccent} headerColor={headerColor} headerLight={headerLight} titleColor="black" subtitleColor="black"
-        subtitle={`${entries.length} ${sidePanel.itemLabel}`}
+        subtitle={error || entries.length + " " + sidePanel.itemLabel}
         searchTerm={searchTerm} onSearchChange={setSearchTerm}
         actions={<div className="relative">
           <button onClick={() => setShowColumnMenu(open => !open)} className="flex items-center gap-1.5 px-2 text-[0.7rem] font-normal" style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)", height: "26px", boxSizing: "border-box" }} title="Toggle Columns">
@@ -795,7 +802,7 @@ function CarePlanTemplateModal({ accentColor, accentLight, accentText = "white",
 
 /* ═══════════════ MAIN GENERIC MIDDLE PANEL — one file for all 4 tabs' report/group panels ═══════════════ */
 export default function PrescriptionSidePanel({
-  config, showReport = false, reportItems = [], onUpdateReportItem, onTogglePreview, mirrorItems = [], hasPatient = false, onApplyGroup, onGroupSaved,
+  config, catalogList = [], showReport = false, reportItems = [], onUpdateReportItem, onTogglePreview, mirrorItems = [], onEditMirror, onRemoveMirror, hasPatient = false, onApplyGroup, onGroupSaved,
   draftActive = false, draftTitle = "", draftItems = [], onStartDraft, onSaveDraft, onCancelDraft,
 }) {
   const { sidePanel } = config;
@@ -824,7 +831,7 @@ export default function PrescriptionSidePanel({
   if (sidePanel.type === "entry-mirror") {
     return (
       <div className={wrapperClass} style={wrapperStyle}>
-        <EntryMirrorPanel key={config.key} sidePanel={sidePanel} accentColor={config.color} accentLight={config.colorLight} accentText={config.colorText} textAccent={config.textAccent} headerColor={config.tableHeaderColor} headerLight={config.tableHeaderColorLight} icon={config.icon} mirrorItems={mirrorItems} />
+        <EntryMirrorPanel key={config.key} sidePanel={sidePanel} accentColor={config.color} accentLight={config.colorLight} accentText={config.colorText} textAccent={config.textAccent} headerColor={config.tableHeaderColor} headerLight={config.tableHeaderColorLight} icon={config.icon} mirrorItems={mirrorItems} onEditMirror={onEditMirror} onRemoveMirror={onRemoveMirror} />
       </div>
     );
   }
@@ -841,7 +848,7 @@ export default function PrescriptionSidePanel({
   // Drug ↔ Lab remounts fresh (and re-seeds entries) instead of reusing stale state.
   return (
     <div className={wrapperClass} style={wrapperStyle}>
-      <GroupListPanel key={config.key} sidePanel={sidePanel} accentColor={config.color} accentLight={config.colorLight} accentText={config.colorText} textAccent={config.textAccent} headerColor={config.tableHeaderColor} headerLight={config.tableHeaderColorLight} icon={config.icon} hasPatient={hasPatient} onApplyGroup={onApplyGroup} catalogList={CATALOG_SOURCES[config.searchSource] || []} typeLabel={config.label} onGroupSaved={onGroupSaved}
+      <GroupListPanel key={config.key} sidePanel={sidePanel} accentColor={config.color} accentLight={config.colorLight} accentText={config.colorText} textAccent={config.textAccent} headerColor={config.tableHeaderColor} headerLight={config.tableHeaderColorLight} icon={config.icon} hasPatient={hasPatient} onApplyGroup={onApplyGroup} catalogList={catalogList} typeLabel={config.label} onGroupSaved={onGroupSaved}
         draftActive={draftActive} draftTitle={draftTitle} draftItems={draftItems} onStartDraft={onStartDraft} onSaveDraft={onSaveDraft} onCancelDraft={onCancelDraft} />
     </div>
   );

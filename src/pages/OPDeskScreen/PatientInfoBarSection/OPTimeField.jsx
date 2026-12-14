@@ -1,16 +1,6 @@
 import { useRef } from "react";
 import { Info, X } from "lucide-react";
 
-// Reference values for the demo desk; a supplied visit timing record takes precedence.
-const DEMO_TIMING = {
-  appointmentRequest: "16/09/26  01:20 pm  Phone",
-  appointmentDateTime: "17/09/26  10:45 am",
-  reportedTime: "10:30 am",
-  checkupTime: "10:40 am",
-  treatmentTime: "10:42 am",
-  finalizedTime: "10:45 am",
-  duration: "00:15",
-};
 const TIMING_FIELDS = [
   ["Appointment Request", "appointmentRequest"],
   ["Appointment Dt-Time", "appointmentDateTime"],
@@ -22,7 +12,7 @@ const TIMING_FIELDS = [
 
 export default function OPTimeField({ patient, fieldStyle }) {
   const dialogRef = useRef(null);
-  const timing = patient?.opTiming || DEMO_TIMING;
+  const timing = patient?.opTiming ?? {};
   return <>
     <div className="grid h-7 grid-cols-[48px_minmax(0,1fr)] items-center text-xs">
       <span style={{ color: "var(--color-text-muted)" }}>OP Time</span>
@@ -37,7 +27,6 @@ export default function OPTimeField({ patient, fieldStyle }) {
         <h2 id="op-time-title" className="text-sm font-semibold">OP Time</h2>
         <button type="button" aria-label="Close OP time breakdown" onClick={() => dialogRef.current.close()}><X size={18} /></button>
       </div>
-      {!patient?.opTiming && <p className="mb-2 text-[11px]" style={{ color: "var(--color-text-muted)" }}>Sample visit timings</p>}
       <dl className="space-y-1 text-xs">
         {TIMING_FIELDS.map(([label, key]) => <div key={key} className="grid grid-cols-[140px_minmax(0,1fr)] gap-2"><dt>{label}</dt><dd className="tabular-nums">{timing[key] || "—"}</dd></div>)}
       </dl>

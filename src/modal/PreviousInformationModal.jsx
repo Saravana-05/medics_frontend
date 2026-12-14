@@ -3,9 +3,6 @@ import ReactDOM from "react-dom";
 import {
   ChevronDown, ChevronUp, Eye, Pencil, X,
 } from "lucide-react";
-import labTestDetails from "../data/labTestDetails.json";
-import serviceFiles from "../data/serviceFiles.json";
-import { CARE_PLAN_VIEW_DATA } from "../pages/OPDeskScreen/mockData";
 import PrescriptionTabs from "../pages/OPDeskScreen/PrescriptionTabs";
 import { formatTimeWithPeriod } from "../utils/formatTimeWithPeriod";
 import useWorkspaceModalLayout from "../hooks/useWorkspaceModalLayout";
@@ -123,7 +120,7 @@ function DrugTabLayout({ rows, onChange }) {
 function LabTestTabLayout({ rows }) {
   const tests = rows || [];
   const fillerCount = Math.max(0, 10 - tests.length);
-  const reportRows = tests.map(test => ({ ...labTestDetails[test.name], ...test }));
+  const reportRows = tests;
 
   return (
     <div className="grid h-full min-w-[850px] grid-cols-[minmax(0,56fr)_minmax(0,44fr)] gap-[2px] bg-slate-100 px-1 pb-1">
@@ -152,11 +149,13 @@ function LabTestTabLayout({ rows }) {
   );
 }
 
-function ServiceTabLayout({ rows, files = serviceFiles, onFilesChange }) {
+const NO_FILES = [];
+
+function ServiceTabLayout({ rows, files = NO_FILES, onFilesChange }) {
   const [services, setServices] = useState(rows || []);
-  const [reportFiles, setReportFiles] = useState(files || serviceFiles);
+  const [reportFiles, setReportFiles] = useState(files || NO_FILES);
   useEffect(() => setServices(rows || []), [rows]);
-  useEffect(() => setReportFiles(files || serviceFiles), [files]);
+  useEffect(() => setReportFiles(files || NO_FILES), [files]);
 
   const editReportFile = (file, index) => {
     const fileName = window.prompt("Report / finding name", file.fileName);
@@ -203,7 +202,7 @@ function ServiceTabLayout({ rows, files = serviceFiles, onFilesChange }) {
 }
 
 function CarePlanTabLayout({ rows }) {
-  const activities = rows?.length ? rows : CARE_PLAN_VIEW_DATA;
+  const activities = rows ?? [];
   const fillerCount = Math.max(0, 10 - activities.length);
   const carePlanColumns = "42px 120px 100px 80px 110px 90px minmax(180px,1fr) 95px";
   return (

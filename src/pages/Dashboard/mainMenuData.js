@@ -14,6 +14,7 @@ export const mainMenuItems = [
     items: [
       { label: "Primary Settings", children: [
         { label: "Business Credentials", action: "business-credentials" },
+        { label: "Drop-down List", action: "dropdown-list" },
         ...["Software Options List", "Output Design Formats", "Hospital Rooms List", "Hospital Wards & Departments"].map(label => ({ label })),
       ] },
       { separator: true },

@@ -9,23 +9,6 @@ import useFillRowCount from "../../hooks/useFillRowCount";
 import DataTable from "react-data-table-component";
 import { ArrowUpDown } from "lucide-react";
 
-// Store prescription history locally (in real app, this would come from an API/DB)
-let globalPrescriptionHistory = {};
-
-// Function to save prescription for a visit
-export function savePrescriptionForVisit(visitSl, prescriptionData) {
-  globalPrescriptionHistory[visitSl] = {
-    ...globalPrescriptionHistory[visitSl],
-    ...prescriptionData,
-    savedAt: new Date().toISOString()
-  };
-}
-
-// Function to get prescription for a visit
-export function getPrescriptionForVisit(visitSl) {
-  return globalPrescriptionHistory[visitSl] || null;
-}
-
 // Column configuration with visibility toggle option
 const ALL_COLUMNS = [
   { key: "sl", label: "No.", width: "w-12", align: "left", defaultVisible: true, sortable: true },
@@ -124,72 +107,19 @@ function PreviousInfoDataTable({ columns, rows, fillRowCount, selectedRowSl, onO
   </div>;
 }
 
-export default function PreviousVisitsTable({ visits = [], patient = null }) {
+export default function PreviousVisitsTable({ visits = [], patient = null, onUpdatePrescription }) {
   const [sortField, setSortField] = useState(null);
   const [sortDirection, setSortDirection] = useState("asc");
   const [filterText, setFilterText] = useState("");
   const [selectedVisit, setSelectedVisit] = useState(null);
   const [currentVisitIndex, setCurrentVisitIndex] = useState(0);
   const [selectedRowSl, setSelectedRowSl] = useState(null);
-  const [prescriptions, setPrescriptions] = useState({});
-  const [visibleColumns, setVisibleColumns] = useState(() => {
-    // Load saved column visibility from localStorage
-    const saved = localStorage.getItem("previousVisitsTableColumns");
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.key]: col.defaultVisible }), {});
-      }
-    }
-    return ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.key]: col.defaultVisible }), {});
-  });
+  const [visibleColumns, setVisibleColumns] = useState(() =>
+    Object.fromEntries(ALL_COLUMNS.map(column => [column.key, column.defaultVisible]))
+  );
   const [showColumnMenu, setShowColumnMenu] = useState(false);
 
-  // Save column visibility to localStorage whenever it changes
-  useEffect(() => {
-    localStorage.setItem("previousVisitsTableColumns", JSON.stringify(visibleColumns));
-  }, [visibleColumns]);
-
-  // Load prescriptions for visits when visits change
-  useEffect(() => {
-    const loadedPrescriptions = {};
-    visits.forEach(visit => {
-      const savedPrescription = getPrescriptionForVisit(visit.sl);
-      if (savedPrescription) {
-        loadedPrescriptions[visit.sl] = savedPrescription;
-      } else {
-        // Demo data for existing visits
-        loadedPrescriptions[visit.sl] = {
-          drugs: [
-            { name: "Paracetamol 500mg", form: "Tab", intake: "1", period: "TDS", when: "After Food", detail: "After meals", days: 5 },
-            { name: "Amoxicillin 250mg", form: "Cap", intake: "1", period: "BD", when: "Before Food", detail: "Before meals", days: 7 }
-          ],
-          labs: [
-            { name: "TSH - Thyroid Stimulating Hormone", detail: "(Before & After Break-fast)", observedValue: "2.85", unit: "uIU/mL", bioRef: "0.40 - 4.50", specimen: "Serum" },
-            { name: "Fasting Blood Sugar", detail: "(Before Break-fast)", observedValue: "92", unit: "mg/dL", bioRef: "70 - 110", specimen: "Plasma - Fluoride" }
-          ],
-          services: [
-            { type: "X-Ray", name: "Chest X-Ray PA", detail: "Chest" }
-          ],
-          ipEntries: [
-            { id: `history-ip-${visit.sl}`, medic: visit.by || "Dr. Chandra Sekar", time: visit.entryDt?.split(" ").slice(1).join(" ") || "10:00", entryType: "Instruction", name: visit.complaint || "Clinical Review", notes: "Previous visit reviewed and follow-up advised" }
-          ],
-          findings: {
-            diagnosis: "Upper Respiratory Tract Infection",
-            clinicalNotes: "Patient presented with fever and cough",
-            advice: "Take rest and stay hydrated",
-            nextVisit: "10/03/2024",
-            referTo: "",
-            followupNote: "Review after 7 days"
-          }
-        };
-      }
-    });
-    setPrescriptions(loadedPrescriptions);
-  }, [visits]);
-
-  const moduleColor = (mod) => {
+  const moduleColor = (mod = "") => {
     if (mod.includes("OP")) return { bg: "var(--color-primary-muted)", text: "var(--color-primary)", dot: "var(--color-primary)", badge: "OP" };
     if (mod.includes("IP")) return { bg: "var(--color-lab-light)", text: "var(--color-lab)", dot: "var(--color-lab)", badge: "IP" };
     return { bg: "#f0f0f0", text: "#5a5a5a", dot: "var(--color-drugs)", badge: "OT" };
@@ -616,14 +546,8 @@ export default function PreviousVisitsTable({ visits = [], patient = null }) {
         <PreviousInformationModal
           visit={selectedVisit}
           patient={patient}
-          prescriptions={prescriptions[selectedVisit.sl] || {}}
-          onUpdatePrescription={(changes) => {
-            savePrescriptionForVisit(selectedVisit.sl, changes);
-            setPrescriptions(current => ({
-              ...current,
-              [selectedVisit.sl]: { ...current[selectedVisit.sl], ...changes },
-            }));
-          }}
+          prescriptions={(visits.find(visit => visit.sl === selectedVisit.sl) ?? selectedVisit).prescription ?? {}}
+          onUpdatePrescription={changes => onUpdatePrescription?.(selectedVisit.sl, changes)}
           onClose={closeModal}
           onNavigate={handleNavigate}
           currentIndex={currentVisitIndex}

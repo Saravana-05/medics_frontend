@@ -147,6 +147,7 @@ const FOOTER_H = 40;
 
 export default function PatientInfoPanel({
   patient,
+  onUpdate,
   isPopup = false,
   popupWidth = 384,
   popupHeight = 600,
@@ -158,7 +159,7 @@ export default function PatientInfoPanel({
   const [appointmentBilling, setAppointmentBilling] = useState("Self");
   const [visitType, setVisitType] = useState("Follow Up");
   const [insurance, setInsurance] = useState(p.insurer || { name: "", plan: "", period: "", claim: "" });
-  const [company, setCompany] = useState(p.company || { name: "Trisul Enterprises and Engineering Services Private Limited", designation: "Foreman", staffId: "A100302" });
+  const [company, setCompany] = useState(p.company || { name: "", designation: "", staffId: "" });
   const [editingSection, setEditingSection] = useState(null);
   const [editDraft, setEditDraft] = useState({});
   const insuranceEndDate = toDateInputValue(insurance.period);
@@ -171,7 +172,8 @@ export default function PatientInfoPanel({
     setEditDraft({ ...value });
   };
 
-  const saveSection = () => {
+  const saveSection = async () => {
+    if (await onUpdate?.({ [editingSection === "insurance" ? "insurer" : "company"]: editDraft }) === false) return;
     if (editingSection === "insurance") setInsurance(editDraft);
     if (editingSection === "company") setCompany(editDraft);
     setEditingSection(null);
@@ -236,8 +238,8 @@ export default function PatientInfoPanel({
             <div>
               <div className="mb-2 whitespace-nowrap text-xs font-bold tracking-wide" style={{ color: "var(--color-text-muted)" }}>Appointment Today</div>
               <div className="space-y-2">
-                <DetailRow label="Request Dt-Time" value="18/06/2026 12:05 pm" icon={Clock} />
-                <DetailRow label="Appt.Dt-Time" value="19/06/2026 04:00 pm" icon={CalendarIcon} />
+                <DetailRow label="Request Dt-Time" value={p.appointment?.requestedAt} icon={Clock} />
+                <DetailRow label="Appt.Dt-Time" value={p.appointment?.datetime} icon={CalendarIcon} />
                 <DropdownRow label="Visit Type" value={visitType} onChange={setVisitType} options={["New Instance", "First Visit", "Follow Up"]} icon={UserCheck} />
                 <DropdownRow label="Priority" value={appointmentPriority} onChange={setAppointmentPriority} options={["Normal", "Urgent", "Emergency"]} icon={AlertCircle} />
                 <DropdownRow label="Billing" value={appointmentBilling} onChange={setAppointmentBilling} options={["Self", "Insurance", "Corporate"]} icon={Wallet} />
@@ -405,12 +407,12 @@ export default function PatientInfoPanel({
           <div className="flex items-center gap-1 text-xs">
             <TrendingUp size={12} style={{ color: "var(--color-success)" }} />
             <span style={{ color: "var(--color-text-muted)" }}>Last Visit:</span>
-            <span className="font-semibold" style={{ color: "var(--color-text-base)" }}>02/03/2024</span>
+            <span className="font-semibold" style={{ color: "var(--color-text-base)" }}>{p.lastVisitDate || "—"}</span>
           </div>
           <div className="flex items-center gap-1 text-xs">
             <HeartPulse size={12} style={{ color: "var(--color-danger)" }} />
             <span style={{ color: "var(--color-text-muted)" }}>Follow-up:</span>
-            <span className="font-semibold" style={{ color: "var(--color-primary)" }}>15/03/2024</span>
+            <span className="font-semibold" style={{ color: "var(--color-primary)" }}>{p.nextVisitDate || "—"}</span>
           </div>
         </div>
       )}

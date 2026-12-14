@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDeskEntries } from "../../services/clinicalWorkspace";
 import { Archive, Calendar, ListFilter, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 
@@ -41,17 +42,6 @@ const TYPE_STYLES = {
   Training: { color: "#5b21b6" },
 };
 
-const MOCK_SCHEDULES = [
-  { id: 1, date: "2024-03-03", timeFrom: "08:30", timeTo: "09:00", title: "OP Review Visits", type: "Visits", status: "Important", location: "OP Room 1" },
-  { id: 2, date: "2024-03-03", timeFrom: "09:00", timeTo: "09:45", title: "Morning Ward Rounds", type: "Rounds", status: "Important", location: "Ward A" },
-  { id: 3, date: "2024-03-03", timeFrom: "10:00", timeTo: "10:30", title: "Case Review Meetings", type: "Meeting", status: "Planned", location: "Conference Room" },
-  { id: 4, date: "2024-03-03", timeFrom: "10:45", timeTo: "11:00", title: "Tea Break", type: "Break", status: "Completed", location: "Doctors Lounge" },
-  { id: 5, date: "2024-03-03", timeFrom: "11:30", timeTo: "12:00", title: "Virtual Follow-up", type: "Virtual", status: "Planned", location: "Online" },
-  { id: 6, date: "2024-03-03", timeFrom: "12:15", timeTo: "13:00", title: "Nurse Training Review", type: "Training", status: "Planned", location: "Seminar Hall" },
-  { id: 7, date: "2024-03-03", timeFrom: "14:00", timeTo: "14:45", title: "Post-op Visits", type: "Visits", status: "Important", location: "Surgery Block" },
-  { id: 8, date: "2024-03-03", timeFrom: "16:00", timeTo: "16:30", title: "Evening Ward Rounds", type: "Rounds", status: "Planned", location: "Ward B" },
-];
-
 const todayString = () => new Date().toISOString().split("T")[0];
 
 const formatDisplayTime = (time) => {
@@ -72,8 +62,8 @@ function SchedulePanel({ panelHeight }) {
   const [showFilters, setShowFilters] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedDate, setSelectedDate] = useState("2024-03-03");
-  const [schedules, setSchedules] = useState(MOCK_SCHEDULES);
+  const [selectedDate, setSelectedDate] = useState(todayString);
+  const { entries: schedules, save, remove, error } = useDeskEntries("schedule");
   const [scheduleTitles, setScheduleTitles] = useState(BASE_SCHEDULE_TITLES);
   const [newSchedule, setNewSchedule] = useState(blankSchedule);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
@@ -100,7 +90,7 @@ function SchedulePanel({ panelHeight }) {
     setShowAddForm(false);
   };
 
-  const handleSaveSchedule = () => {
+  const handleSaveSchedule = async () => {
     const title = scheduleTitle();
     if (!title || !newSchedule.timeFrom || !newSchedule.timeTo || !newSchedule.type || !newSchedule.status) return;
     const payload = {
@@ -112,10 +102,8 @@ function SchedulePanel({ panelHeight }) {
       status: newSchedule.status,
       location: newSchedule.location || "-",
     };
-    setSchedules(prev => editingScheduleId
-      ? prev.map(item => item.id === editingScheduleId ? { ...item, ...payload } : item)
-      : [...prev, { id: Date.now(), ...payload }]);
-    resetScheduleForm();
+    const existing = schedules.find(item => item.id === editingScheduleId);
+    if (await save({ ...existing, ...payload })) resetScheduleForm();
   };
 
   const openAddSchedule = () => {
@@ -139,18 +127,9 @@ function SchedulePanel({ panelHeight }) {
     setShowAddForm(true);
   };
 
-  const archiveSchedule = (id) => {
-    setSchedules(prev => prev.map(item => item.id === id ? { ...item, archived: true } : item));
-  };
-
-  const restoreSchedule = (id) => {
-    setSchedules(prev => prev.map(item => item.id === id ? { ...item, archived: false } : item));
-  };
-
-  const deleteSchedule = (id) => {
-    setSchedules(prev => prev.filter(item => item.id !== id));
-    setDeleteCandidate(null);
-  };
+  const archiveSchedule = id => save({ ...schedules.find(item => item.id === id), archived: true });
+  const restoreSchedule = id => save({ ...schedules.find(item => item.id === id), archived: false });
+  const deleteSchedule = async id => { if (await remove(id)) setDeleteCandidate(null); };
 
   const clearFilters = () => {
     setQuery("");
@@ -166,6 +145,7 @@ function SchedulePanel({ panelHeight }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-lg shadow-xl"
       style={{ background: "var(--color-surface)", width: "100%", height: panelHeight }}>
+      {error && <p role="alert" className="p-2 text-red-800">{error}</p>}
       <div className="shrink-0 px-3 py-2 border-b flex items-center justify-between"
         style={{ background: "#0c324a", borderColor: "var(--color-border)", height: headerH }}>
         <span className="text-md font-bold text-white">Doctor's Schedule</span>

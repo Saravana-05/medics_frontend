@@ -1,18 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, X, Check } from "lucide-react";
-const FAMILY_HISTORY = [
-  { relation: "Grandparents", side: "Paternal", role: "Grandfather", name: "Mr. Raman", age: "72", condition: "Cancer" },
-  { relation: "Grandparents", side: "Paternal", role: "Grandmother", name: "Mrs. Lakshmi", age: "68", condition: "High BP" },
-  { relation: "Grandparents", side: "Maternal", role: "Grandfather", name: "", age: "", condition: "" },
-  { relation: "Grandparents", side: "Maternal", role: "Grandmother", name: "", age: "", condition: "" },
-  { relation: "Parents", role: "Father", name: "Mr. Krishnaswamy", age: "54", condition: "Diabetes" },
-  { relation: "Parents", role: "Mother", name: "Mrs. Meenakshi", age: "50", condition: "Thyroid" },
-  { relation: "Siblings", role: "Brother", name: "Mr. Kannan", age: "32", condition: "High BP" },
-  { relation: "Siblings", role: "Sister", name: "Ms. Priya", age: "27", condition: "Asthma" },
-  { relation: "Children", role: "Son", name: "Master. Arjun", age: "10", nonDrugAllergy: "Dust Allergy" },
-  { relation: "Children", role: "Daughter", name: "Miss. Ananya", age: "7", condition: "Migraine" },
-];
-
 const FAMILY_GROUPS = ["Grandparents", "Parents", "Siblings", "Children"];
 const GROUP_ROLES = {
   "Grandparents": ["Grandfather", "Grandmother"],
@@ -288,7 +275,7 @@ function FamilyHistoryDialog({ items, memberIndex, memberSections, onSave, onCan
   );
 }
 function PatientFamilyPanel({ patient, panelHeight, onUpdate }) {
-  const [items, setItems] = useState(() => (patient?.family ?? FAMILY_HISTORY).map(normalizeMember));
+  const [items, setItems] = useState(() => (patient?.family ?? []).map(normalizeMember));
   const [editor, setEditor] = useState(null);
   const headerHeight = 50;
   const sections = FAMILY_GROUPS.map((group) => {
@@ -310,7 +297,7 @@ function PatientFamilyPanel({ patient, panelHeight, onUpdate }) {
   });
   const firstSavedEntry = sections.flatMap(({ entries }) => entries)
     .find(({ member }) => hasMemberDetails(member));
-  const saveMember = ({ index, slotIndex, member }) => {
+  const saveMember = async ({ index, slotIndex, member }) => {
     const updatedItems = [...items];
     if (index === undefined) {
       if (slotIndex < 0) updatedItems.push(member);
@@ -327,9 +314,9 @@ function PatientFamilyPanel({ patient, panelHeight, onUpdate }) {
         updatedItems.push(blankMember(original.relation, original.role, original.side));
       }
     }
+    if (await onUpdate?.(updatedItems) === false) return;
     setItems(updatedItems);
     setEditor(null);
-    onUpdate?.(updatedItems);
   };
 
   return (

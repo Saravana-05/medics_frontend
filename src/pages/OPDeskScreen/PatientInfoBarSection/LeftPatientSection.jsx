@@ -182,7 +182,7 @@ function AddPatientModal({ onCancel, onSave }) {
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onCancel}>
-      <div className="rounded-lg shadow-xl w-full max-w-sm" style={{ background: "var(--color-surface)", border: "1px solid var(--color-primary)" }} onClick={e => e.stopPropagation()}>
+      <div className="mx-3 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-lg shadow-xl w-full max-w-sm" style={{ background: "var(--color-surface)", border: "1px solid var(--color-primary)" }} onClick={e => e.stopPropagation()}>
         <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: "var(--color-border)", background: "var(--color-primary-muted)" }}>
           <span className="text-sm font-bold" style={{ color: "var(--color-primary-dark)" }}>Add New Patient</span>
           <button onClick={onCancel} className="flex items-center justify-center rounded-full" style={{ width: 20, height: 20 }} title="Close"><X size={13} /></button>
@@ -267,7 +267,7 @@ export default function LeftPatientSection({
 
   return (
     <div
-  className="w-full lg:shrink-0 box-border border"
+  className="desk-patient-selection w-full lg:shrink-0 box-border border"
   style={{
     borderColor: "var(--color-border)",
     background: "var(--color-surface-alt)",
@@ -288,7 +288,7 @@ export default function LeftPatientSection({
 
         {/* Patient Selection */}
         <div className="md:w-[30%] md:flex-shrink-0 lg:w-auto lg:flex-none lg:p-1">
-          <div className="text-[0.7rem] font-bold tracking-wide mb-1 flex items-center justify-between md:hidden lg:flex" style={{ color: "var(--color-text-muted)" }}>
+          <div className="text-[0.7rem] font-bold tracking-wide mb-1 flex items-center justify-between" style={{ color: "var(--color-text-muted)" }}>
             <span>{appointmentTitle} ({completedAppointmentCount}/{patients.length})</span>
             <button
               type="button"
@@ -387,9 +387,8 @@ export default function LeftPatientSection({
       {showAddModal && (
         <AddPatientModal
           onCancel={() => setShowAddModal(false)}
-          onSave={(newPatient) => {
-            onAddPatient?.(newPatient);
-            setShowAddModal(false);
+          onSave={async (newPatient) => {
+            if (await onAddPatient?.(newPatient) !== false) setShowAddModal(false);
           }}
         />
       )}

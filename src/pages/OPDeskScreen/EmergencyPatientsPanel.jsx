@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import PatientCardFilter from "./PatientCardFilter";
 import { matchesPatientFilter } from "./patientFilterUtils";
-import { EMERGENCY_CASES, queueEntry } from "./patientQueueData";
+import { queueEntry } from "./patientQueueData";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 
 // Backgrounds are transparent in this panel; only the text color is kept.
@@ -33,7 +33,7 @@ function EmergencyPatientsPanel({ panelHeight, patients = [], removedIds = [], o
   const [query, setQuery] = useState("");
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const headerH = 50;
-  const cases = [...patients.filter(patient => queueEntry(patient).posted.includes("Emergency")), ...EMERGENCY_CASES]
+  const cases = [...patients.filter(patient => queueEntry(patient).posted.includes("Emergency"))]
     .filter(patient => !removedIds.includes(patient.id) && matchesPatientFilter(patient, query, ["Pending", "Ready", "Urgent", ...queueEntry(patient).types]));
 
   const confirmDelete = () => {

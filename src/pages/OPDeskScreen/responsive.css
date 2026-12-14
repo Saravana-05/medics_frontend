@@ -1,0 +1,13 @@
+@media (max-width: 1023px) {
+  .doctor-desk { height: auto; min-height: 100dvh; overflow-x: clip; overflow-y: visible; }
+  .doctor-desk .desk-patient-row, .doctor-desk .desk-workspace { flex-flow: column; max-height: none; }
+  .doctor-desk .desk-patient-row > *, .doctor-desk .desk-workspace > * { min-width: 0; max-width: 100%; }
+  .doctor-desk .desk-prescription { width: 100% !important; min-height: 360px; }
+  .doctor-desk .desk-patient-selection { width: 100% !important; }
+  .doctor-desk .desk-toolbar { flex-wrap: wrap; overflow-x: auto; }
+  .doctor-desk .desk-workspace > :not(.desk-prescription) { min-width: 0 !important; max-width: 100%; }
+}
+@media (max-width: 600px) {
+  .doctor-desk .desk-toolbar button { min-height: 40px; }
+  .doctor-desk .desk-patient-row { gap: 0.5rem; }
+}

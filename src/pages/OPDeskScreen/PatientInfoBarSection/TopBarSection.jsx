@@ -12,18 +12,10 @@ const ShortcutLetter = ({ children }) => (
   </span>
 );
 
-const REFERRAL_DOCTORS = [
-  "Dr. Anil Sharma",
-  "Dr. Priya Nair",
-  "Dr. Ravi Menon",
-  "Dr. Sneha Iyer",
-  "Dr. Kiran Rao",
-];
-
-export default function TopBarSection({ patient, patients, drugs, services, onPatientDetailsChange, onPark, onFinalize, onIPList, onSelectPatient, tabsRowRef }) {
+export default function TopBarSection({ patient, patients, drugs, services, onPatientDetailsChange, onPark, onFinalize, onIPList, onSelectPatient, tabsRowRef, referralDoctors = [] }) {
   const p = patient;
-  const [feesByVisit, setFeesByVisit] = useState({});
   const visitKey = JSON.stringify([p?.id ?? p?.patientId, p?.docNo, p?.docDate]);
+
   const priority = (p?.priority || p?.appointment?.priority || "Normal").toLowerCase();
   const billing = (p?.billing || (p?.todaysVisit?.fee === "Cash" ? "Self" : p?.todaysVisit?.fee) || "Self").toLowerCase();
   const fieldStyle = {
@@ -166,8 +158,9 @@ export default function TopBarSection({ patient, patients, drugs, services, onPa
                 <label className="grid grid-cols-[48px_minmax(0,1fr)] min-w-0 items-center text-xs">
                   <span style={{ color: "var(--color-text-muted)" }}>Fee</span>
                   <input type="number" min="0" step="0.01" aria-label="Fee"
-                    value={feesByVisit[visitKey] ?? p?.feeAmount ?? ""}
-                    onChange={event => setFeesByVisit(previous => ({ ...previous, [visitKey]: event.target.value }))}
+                    key={p?.id}
+                    defaultValue={p?.feeAmount ?? ""}
+                    onBlur={event => { if (p && String(p.feeAmount ?? "") !== event.target.value) onPatientDetailsChange?.({ feeAmount: event.target.value }); }}
                     className="h-[34px] w-full min-w-0 border px-2 text-xs tabular-nums focus:outline-2 focus:outline-offset-1" style={fieldStyle} />
                 </label>
               </div>
@@ -186,10 +179,10 @@ export default function TopBarSection({ patient, patients, drugs, services, onPa
                     onChange={event => onPatientDetailsChange?.({ referTo: event.target.value })}
                     className="h-full min-w-0 flex-1 border-0 pl-1 text-xs font-semibold" style={fieldStyle}>
                     <option value="">Select doctor</option>
-                    {[...new Set(["Dr. Lalitha", ...REFERRAL_DOCTORS, p?.referTo].filter(Boolean))].map(doc => <option key={doc} value={doc}>{doc}</option>)}
+                    {[...new Set([...referralDoctors, p?.referTo].filter(Boolean))].map(doc => <option key={doc} value={doc}>{doc}</option>)}
                   </select>
                 </label>
-                <FollowUpField key={visitKey} drugs={drugs} fieldStyle={fieldStyle} />
+                <FollowUpField key={visitKey} drugs={drugs} fieldStyle={fieldStyle} patient={p} onUpdate={onPatientDetailsChange} />
               </div>
             </div>
 
