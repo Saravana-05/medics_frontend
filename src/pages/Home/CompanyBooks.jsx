@@ -63,7 +63,7 @@ export default function CompanyBooks({ onDismiss } = {}) {
         </nav>
         {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
         {!books && !error && <p role="status">Loading companies…</p>}
-        {books?.length === 0 && <p>No companies available.</p>}
+        {books?.length === 0 && <p>No books available.</p>}
         {books?.length > 0 && (
           <form onSubmit={openSelectedBook} className="space-y-4" aria-busy={pending}>
             <BookYearPicker books={books} selectedBook={selectedBook} onSelect={setSelectedBook} disabled={pending} />
