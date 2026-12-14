@@ -1118,6 +1118,7 @@ const PrescriptionEntryTab = React.forwardRef(function PrescriptionEntryTab({ co
 
   React.useImperativeHandle(ref, () => ({
     clearAll: handleClearAll,
+    editItem: startEdit,
   }));
 
   return (

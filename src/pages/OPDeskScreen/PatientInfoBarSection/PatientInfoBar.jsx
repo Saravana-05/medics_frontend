@@ -39,6 +39,7 @@ export default function PatientInfoBar({
   firstObservationCardRef, // ref OPDeskScreen uses to measure First Observation's right edge
   activeTab, // which prescription tab is active — swaps Vital Signs for IP Admission Info on "iptime"
   tabsRowRef, // ref to the Prescription Tabs row — Appointments dropdown caps its open height there
+  referralDoctors = [],
 }) {
   const [opList, setOpList] = useState(false);
   const [appointmentTitle, setAppointmentTitle] = useState("By Appointment");
@@ -115,7 +116,7 @@ export default function PatientInfoBar({
               className="w-full lg:w-96 flex-shrink-0 box-border border mb-[8px]"
               style={{ borderColor: "var(--color-border)", boxShadow: "0 5px 4px -2px rgba(0,0,0,0.35)" }}
             >
-              <TopBarSection
+              <TopBarSection referralDoctors={referralDoctors}
                 services={services}
                 onPatientDetailsChange={onPatientDetailsChange}
                 drugs={drugs}
@@ -124,7 +125,6 @@ export default function PatientInfoBar({
                 tabsRowRef={tabsRowRef}
                 onPark={onPark}
                 onFinalize={onFinalize}
-                onOPList={() => {}}
                 onIPList={onIPList}
                 onSelectPatient={selectFromList}
               />

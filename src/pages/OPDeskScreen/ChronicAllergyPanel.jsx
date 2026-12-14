@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Plus, Pencil, X, Check } from "lucide-react";
 
 // ── ChronicAllergyPanel Component ──
-function ChronicAllergyPanel({ patient, panelHeight, onUpdate }) {
+function ChronicAllergyPanel({ patient, panelHeight, onUpdate, onUpdateGynac }) {
   const [items, setItems] = useState(patient?.chronicAllergy || []);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingIndex, setEditingIndex] = useState(null);
@@ -42,7 +42,8 @@ function ChronicAllergyPanel({ patient, panelHeight, onUpdate }) {
     setGynacDraft({ ...(gynacInfoState || {}) });
     setEditingGynac(true);
   };
-  const saveGynacEdit = () => {
+  const saveGynacEdit = async () => {
+    if (await onUpdateGynac?.({ ...gynacDraft }) === false) return;
     setGynacInfoState({ ...gynacDraft });
     setEditingGynac(false);
   };
@@ -59,11 +60,11 @@ function ChronicAllergyPanel({ patient, panelHeight, onUpdate }) {
   setShowAddForm(true);
 };
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (newItem.name && newItem.since) {
       const updatedItems = [...items, { ...newItem }];
+      if (await onUpdate?.(updatedItems) === false) return;
       setItems(updatedItems);
-      if (onUpdate) onUpdate(updatedItems);
       setNewItem({ type: "Allergy", name: "", since: "", severity: "Medium", reaction: "" });
       setShowAddForm(false);
     }
@@ -75,12 +76,12 @@ function ChronicAllergyPanel({ patient, panelHeight, onUpdate }) {
   setShowAddForm(true);
 };
 
-  const handleUpdate = () => {
+  const handleUpdate = async () => {
     if (newItem.name && newItem.since && editingIndex !== null) {
       const updatedItems = [...items];
       updatedItems[editingIndex] = { ...newItem };
+      if (await onUpdate?.(updatedItems) === false) return;
       setItems(updatedItems);
-      if (onUpdate) onUpdate(updatedItems);
       setNewItem({ type: "Allergy", name: "", since: "", severity: "Medium", reaction: "" });
       setShowAddForm(false);
       setEditingIndex(null);
@@ -93,10 +94,10 @@ function ChronicAllergyPanel({ patient, panelHeight, onUpdate }) {
   setNewItem({ type: "Allergy", name: "", since: new Date().toISOString().slice(0, 10), severity: "Medium", reaction: "" });
 };
 
-  const handleDelete = (index) => {
+  const handleDelete = async (index) => {
     const updatedItems = items.filter((_, i) => i !== index);
+    if (await onUpdate?.(updatedItems) === false) return;
     setItems(updatedItems);
-    if (onUpdate) onUpdate(updatedItems);
   };
 
   return (

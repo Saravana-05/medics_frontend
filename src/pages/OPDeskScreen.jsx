@@ -8,23 +8,16 @@ import PrescriptionTabs from "./OPDeskScreen/PrescriptionTabs";
 import PrescriptionEntryTab, { ModernToolbar } from "./OPDeskScreen/PrescriptionEntryTab";
 import PrescriptionSidePanel from "./OPDeskScreen/PrescriptionSidePanel";
 import { TAB_CONFIGS } from "../config/tabConfig";
+import { getDeskPatients, getDropdowns, removeDeskPatient, saveDeskPatient } from "../services/clinicalWorkspace";
+import "./OPDeskScreen/responsive.css";
 import PreviousVisitsTable from "./OPDeskScreen/PreviousVisitsTable";
-import { CARE_PLAN_VIEW_DATA, MOCK_PATIENTS, PREVIOUS_VISITS } from "./OPDeskScreen/mockData";
 import Divider from "@mui/material/Divider";
 import { transitionPatient } from "./OPDeskScreen/patientWorkflow";
-import deskData from "../data/deskPatients.json";
-import { demoAttendant } from "./OPDeskScreen/demoAttendants";
-import medicineList from "../data/medicines.json";
-import labTestList from "../data/labTest.json";
-import serviceList from "../data/services.json";
-import ipSubjectList from "../data/ipSubjects.json";
-import medConditionList from "../data/medConditions.json";
-import { savePatientRecord, getPatientRecord } from "./OPDeskScreen/patientRecordStore";
 
 // IP Time-line's Medic column: the doctor assigned to the OP Desk, shown alongside
 // whoever is actually logged in when that's someone other than the doctor (e.g. a
 // nurse entering notes on the doctor's behalf).
-const DEFAULT_DOCTOR_NAME = "Dr. Aravind Kumar";
+
 const VISIT_FINANCIAL_PERIODS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27"];
 const DEFAULT_VISIT_PERIODS = VISIT_FINANCIAL_PERIODS.slice(-2);
 
@@ -72,10 +65,42 @@ function ColumnFilterButton({ columns, visible, onToggle, color }) {
 }
 
 export default function OPDeskScreen({ user, onLogout }) {
-  const [patients, setPatients] = useState(() => deskData.patients.map((patient, index) => {
-    const record = { ...MOCK_PATIENTS.find(p => p.id === patient.id), ...patient };
-    return { ...record, attendant: demoAttendant(record, index) };
-  }));
+  const [patients, setPatients] = useState([]);
+  const [lookupData, setLookupData] = useState([]);
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  const requestInFlight = useRef(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([getDeskPatients(controller.signal), getDropdowns(controller.signal)])
+      .then(([records, lists]) => {
+        if (!controller.signal.aborted) {
+          setPatients(records);
+          setLookupData(lists.items);
+        }
+      }).catch(error => { if (!controller.signal.aborted) setFailure(error.message); });
+    return () => controller.abort();
+  }, []);
+
+  const options = category => lookupData.filter(item => item.category === category).map(item => item.value);
+  const medicineList = options("Desk_Drug");
+  const labTestList = options("Desk_Lab_Test");
+  const serviceList = options("Desk_Service");
+  const ipSubjectList = options("Desk_IP_Subject");
+  const medConditionList = options("Desk_Condition");
+  const tabConfigs = {
+    ...TAB_CONFIGS,
+    drugs: { ...TAB_CONFIGS.drugs, fieldOptions: {
+      ...TAB_CONFIGS.drugs.fieldOptions, period: options("Desk_Drug_Period"), when: options("Desk_Drug_When"),
+      detail: options("Desk_Remarks"),
+    } },
+    lab: { ...TAB_CONFIGS.lab, fieldOptions: { detail: options("Desk_Remarks") } },
+    services: { ...TAB_CONFIGS.services, fieldOptions: { detail: options("Desk_Remarks") } },
+    iptime: { ...TAB_CONFIGS.iptime, fieldOptions: {
+      ...TAB_CONFIGS.iptime.fieldOptions, notes: options("Desk_Remarks"),
+      entryType: options("Desk_IP_Entry_Type"),
+    } },
+  };
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [activeTab, setActiveTab] = useState("drugs");
   const [leftPanel, setLeftPanel] = useState(null);
@@ -90,18 +115,10 @@ export default function OPDeskScreen({ user, onLogout }) {
   const [labShowReport, setLabShowReport] = useState(false);
   const [services, setServices] = useState([]);
   const [ipEntries, setIpEntries] = useState([]);
-  const [carePlanItems, setCarePlanItems] = useState(CARE_PLAN_VIEW_DATA);
+  const [carePlanItems, setCarePlanItems] = useState([]);
   // Care-Plan's Show/Hide Columns state — lives here (not inside PrescriptionEntryTab)
   // since its toggle button sits in this toolbar row, not inside the grid itself.
-  const [carePlanVisibleCols, setCarePlanVisibleCols] = useState(() => {
-    try {
-      const saved = localStorage.getItem("carePlanTableColumns");
-      return { ...CARE_PLAN_HIDDEN_COLUMN_DEFAULTS, ...(saved ? JSON.parse(saved) : {}) };
-    } catch { return { ...CARE_PLAN_HIDDEN_COLUMN_DEFAULTS }; }
-  });
-  useEffect(() => {
-    localStorage.setItem("carePlanTableColumns", JSON.stringify(carePlanVisibleCols));
-  }, [carePlanVisibleCols]);
+  const [carePlanVisibleCols, setCarePlanVisibleCols] = useState(CARE_PLAN_HIDDEN_COLUMN_DEFAULTS);
   const [saveMessage, setSaveMessage] = useState(null); // { text, key } — key forces the toast to re-fire even on repeat text
   const [visitPeriods, setVisitPeriods] = useState(DEFAULT_VISIT_PERIODS);
 
@@ -144,7 +161,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   }, []);
 
   // Check window resize for tablet view
-  useState(() => {
+  useEffect(() => {
     const handleResize = () => {
       setIsTabletView(window.innerWidth < 1024);
     };
@@ -153,52 +170,107 @@ export default function OPDeskScreen({ user, onLogout }) {
   }, []);
 
   const selectPatient = (p) => {
+    if (requestInFlight.current) return;
     const resolvedPatient = p
       ? patients.find(patient => patient.id === (p.id || p.patientId))
         || (p.patientId ? patients.find(patient => patient.id === p.patientId) : null)
         || p
       : null;
     setSelectedPatient(resolvedPatient);
-    const record = resolvedPatient ? getPatientRecord(resolvedPatient.id) : null;
+    const record = resolvedPatient?.consultation;
     setDrugs(record?.drugs || []);
     setLabs(record?.labs || []);
     setServices(record?.services || []);
     setIpEntries(record?.ipEntries || []);
-    setCarePlanItems(record?.carePlanItems || CARE_PLAN_VIEW_DATA);
+    setCarePlanItems(record?.carePlanItems || []);
     setLabShowReport(false);
     setVisitPeriods(DEFAULT_VISIT_PERIODS);
   };
 
-  // Adds a freshly-registered patient to the in-session patient list and
-  // selects them immediately, same as picking an existing one from the dropdown.
-  const addPatient = (newPatient) => {
-    const registeredPatient = { ...newPatient, patientId: newPatient.id, listType: "registered", listSection: "registered", status: "Registered", appointmentStatus: "registered", complaint: newPatient.chiefComplaint || "", token: "—" };
-    setPatients(prev => [registeredPatient, ...prev]);
-    selectPatient(registeredPatient);
-  };
-
-  const updatePatientStatus = action => {
-    const result = transitionPatient(selectedPatient, action);
-    if (result.error) { setSaveMessage({ text: result.error, key: Date.now() }); return; }
-    savePatientRecord(selectedPatient.id, { drugs, labs, services, ipEntries, carePlanItems });
-    const next = result.patient;
-    setPatients(previous => previous.map(p => p.id === next.id ? next : p));
-    setSelectedPatient(next);
-    setSaveMessage({ text: action === "park" ? next.name + " parked. Work saved." : next.name + " finalised. Work saved.", key: Date.now() });
-  };
-
-  const handleSave = (text = "Prescription saved successfully!") => {
+  function handleSave(text) {
     setSaveMessage({ text, key: Date.now() });
-  };
+  }
 
-  // Persists the active tab's current items against the selected patient (in
-  // memory for this session — no backend yet) and shows the "Saved" snackbar.
-  const handleSaveActiveTab = () => {
-    if (!selectedPatient) { alert("Please select a patient first."); return; }
+  async function commit(action, onSuccess) {
+    if (requestInFlight.current) return false;
+    requestInFlight.current = true;
+    setBusy(true);
+    setFailure("");
+    try {
+      onSuccess(await action());
+      return true;
+    } catch (error) {
+      setFailure(error.message);
+      return false;
+    } finally {
+      requestInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  function applySaved(record) {
+    setPatients(previous => previous.some(patient => patient.id === record.id)
+      ? previous.map(patient => patient.id === record.id ? record : patient)
+      : [record, ...previous]);
+    setSelectedPatient(record);
+  }
+
+  const addPatient = newPatient => commit(
+    () => saveDeskPatient({
+      ...newPatient, patientId: newPatient.id, listType: "registered", listSection: "registered",
+      status: "Registered", appointmentStatus: "registered", complaint: newPatient.chiefComplaint || "",
+    }, undefined, true),
+    record => {
+      applySaved(record);
+      setDrugs([]); setLabs([]); setServices([]); setIpEntries([]); setCarePlanItems([]);
+      setLabShowReport(false);
+    }
+  );
+
+  function handleProfileUpdate(changes) {
+    if (!selectedPatient) return;
+    return commit(() => saveDeskPatient({ ...selectedPatient, ...changes }), applySaved);
+  }
+
+  function updatePatientStatus(action) {
+    const result = transitionPatient(selectedPatient, action);
+    if (result.error) { setFailure(result.error); return; }
+    const consultation = { drugs, labs, services, ipEntries, carePlanItems };
+    if (action === "finalise") {
+      const now = new Date();
+      result.patient.previousVisits = [...(selectedPatient.previousVisits ?? []), {
+        sl: crypto.randomUUID(),
+        entryDt: now.toLocaleDateString("en-GB") + " " + now.toLocaleTimeString("en-GB"),
+        docModule: "OP",
+        by: user?.name || "",
+        complaint: selectedPatient.chiefComplaint || "",
+        prescription: consultation,
+      }];
+    }
+    return commit(() => saveDeskPatient(result.patient, consultation), record => {
+      applySaved(record);
+      handleSave(action === "park" ? "Patient parked and work saved." : "Consultation finalised and saved.");
+    });
+  }
+
+  function handleSaveActiveTab() {
+    if (!selectedPatient) { setFailure("Select a patient first."); return; }
     const field = { drugs: "drugs", lab: "labs", services: "services", iptime: "ipEntries", carePlan: "carePlanItems" }[activeTab];
-    savePatientRecord(selectedPatient.id, { [field]: activeItems });
-    handleSave(`${activeConfig?.label || "Prescription"} saved successfully!`);
-  };
+    return commit(() => saveDeskPatient(selectedPatient, { [field]: activeItems }), record => {
+      applySaved(record);
+      handleSave("Consultation saved.");
+    });
+  }
+
+  function deletePatient() {
+    if (!selectedPatient || !window.confirm("Delete the selected patient and their Doctor’s Desk consultation?")) return;
+    const id = selectedPatient.id;
+    commit(() => removeDeskPatient(id), () => {
+      setPatients(previous => previous.filter(patient => patient.id !== id));
+      setSelectedPatient(null);
+      setDrugs([]); setLabs([]); setServices([]); setIpEntries([]); setCarePlanItems([]);
+    });
+  }
 
   // Loads a Drug/Lab Group's items into that tab's grid, adding to whatever's
   // already there — same computeRowDisplay/enrichItem logic the add-row itself
@@ -208,7 +280,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   // Clicking an already-applied group again (revert=true) removes exactly the
   // items that group added, tracked via each item's groupId.
   const applyGroup = (entry, revert = false) => {
-    const config = TAB_CONFIGS[activeTab];
+    const config = tabConfigs[activeTab];
     const setItems = { drugs: setDrugs, lab: setLabs }[activeTab];
     if (!config || !setItems) return;
     if (revert) {
@@ -237,7 +309,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   // this just clears the capture state so the grid reverts to real items.
   const finishGroupDraft = () => { setGroupDraft(null); setGroupDraftItems([]); };
 
-  const allVisits = selectedPatient ? (PREVIOUS_VISITS[selectedPatient.id] || []) : [];
+  const allVisits = selectedPatient?.previousVisits ?? [];
   const visits = allVisits.filter(visit => {
     const [day, month, year] = String(visit.entryDt || "").split(" ")[0].split("/").map(Number);
     if (!day || !month || !year) return false;
@@ -255,16 +327,14 @@ export default function OPDeskScreen({ user, onLogout }) {
     setLabs(prev => prev.map(l => l.id === id ? { ...l, [field]: value } : l));
   };
 
-  const activeConfig = TAB_CONFIGS[activeTab];
+  const activeConfig = tabConfigs[activeTab];
   const activeEntryTabRef = useRef(null);
   const activeItems = { drugs, lab: labs, services, iptime: ipEntries, carePlan: carePlanItems }[activeTab];
 
   // IP Time-line's Medic auto-populates from the session, not manual entry:
   // the logged-in doctor shows alone, but a non-doctor (e.g. a nurse covering
   // for the doctor) shows combined with the assigned doctor's name.
-  const currentMedicName = user?.role === "doctor"
-    ? (user?.name || DEFAULT_DOCTOR_NAME)
-    : `${DEFAULT_DOCTOR_NAME}, ${user?.name || "Unknown"}`;
+  const currentMedicName = user?.name || "";
 
   // Pixel-locks the left panel's RIGHT edge to the First Observation card's
   // right edge, measured at runtime (a hand-computed CSS formula can't track
@@ -281,7 +351,10 @@ export default function OPDeskScreen({ user, onLogout }) {
     const syncLeftPanelAlignment = () => {
       const leftPanel = leftPanelRef.current;
       const cardEl = firstObservationCardRef.current;
-      if (!leftPanel || !cardEl) return;
+      if (!leftPanel || !cardEl || window.innerWidth < 1024) {
+        leftPanel?.style.removeProperty("width");
+        return;
+      }
       const leftX = leftPanel.getBoundingClientRect().left;
       const targetRight = cardEl.getBoundingClientRect().right;
       leftPanel.style.width = `${targetRight - leftX}px`;
@@ -298,7 +371,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   }, [activeTab, activeConfig?.sidePanel, isTabletView, selectedPatient, isRightPanelExpanded]);
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden " style={{ background: "var(--color-surface-alt)", fontFamily: "var(--font-body)" }}>
+    <div className="doctor-desk h-screen flex flex-col overflow-hidden" style={{ background: "var(--color-surface-alt)", fontFamily: "var(--font-body)" }}>
 
       {/* ── Fixed App Bar ── */}
       <div className="flex-shrink-0">
@@ -312,10 +385,18 @@ export default function OPDeskScreen({ user, onLogout }) {
         />
       </div>
 
+      {failure && <p role="alert" className="px-3 py-2 text-red-800">{failure}</p>}
+      <div className="flex flex-wrap gap-2 px-3 py-1">
+        <button type="button" disabled={busy || !selectedPatient} className="rounded border px-3 py-2 disabled:opacity-50"
+          onClick={() => selectPatient(patients.find(patient => patient.id === selectedPatient?.id))}>Reset unsaved changes</button>
+        <button type="button" disabled={busy || !selectedPatient} className="rounded border px-3 py-2 text-red-800 disabled:opacity-50"
+          onClick={deletePatient}>Delete selected patient</button>
+      </div>
+
       {/* ── Second Row: LeftSidebar + PatientInfoBar + RightSidebar ── */}
       {/* On tablet/mobile this row is capped at 50% of viewport height and scrolls
           internally, so the main workspace below always keeps usable space. */}
-      <div className="flex-shrink-0 flex items-stretch gap-[5px] max-h-screen overflow-y-auto md:max-h-none lg:h-[240px] lg:min-h-[240px] lg:max-h-[240px] lg:overflow-visible">
+      <div className="desk-patient-row flex-shrink-0 flex items-stretch gap-[5px] max-h-screen overflow-y-auto md:max-h-none lg:h-[240px] lg:min-h-[240px] lg:max-h-[240px] lg:overflow-visible">
         <div className="flex-shrink-0 flex mb-[8px]">
           <LeftSidebar
             activePanel={leftPanel}
@@ -324,6 +405,7 @@ export default function OPDeskScreen({ user, onLogout }) {
               setLeftPanel(panel);
             }}
             patient={selectedPatient}
+            onUpdatePatient={handleProfileUpdate}
             onHoverChange={setLeftHighlightedTab}
             visitPeriods={visitPeriods}
             previousVisits={allVisits}
@@ -336,18 +418,13 @@ export default function OPDeskScreen({ user, onLogout }) {
             patientDropdownOpen={patientDropdownOpen}
             onPatientDropdownOpenChange={setPatientDropdownOpen}
             services={services}
-            onPatientDetailsChange={changes => {
-              if (!selectedPatient) return;
-              setSelectedPatient(previous => ({ ...previous, ...changes }));
-              setPatients(previous => previous.map(patient => patient.id === selectedPatient.id ? { ...patient, ...changes } : patient));
-            }}
+            referralDoctors={options("Desk_Referral_Doctor")}
+            onPatientDetailsChange={handleProfileUpdate}
             drugs={drugs}
             patients={patients}
             selectedPatient={selectedPatient}
             onSelectPatient={selectPatient}
             onAddPatient={addPatient}
-            onOPList={() => {}}
-            onIPList={() => {}}
             onPark={() => updatePatientStatus("park")}
             onFinalize={() => updatePatientStatus("finalise")}
             highlightedTab={highlightedTab}
@@ -359,17 +436,23 @@ export default function OPDeskScreen({ user, onLogout }) {
         </div>
 
         <div className="flex-shrink-0 flex mb-[8px]">
-          <RightSidebar patients={patients} onSelectPatient={selectPatient} activePanel={rightPanel} onPanelChange={setRightPanel} onHoverChange={setHighlightedTab}/>
+          <RightSidebar patients={patients} onDismissEmergency={id => {
+            const patient = patients.find(row => row.id === id);
+            if (patient) commit(() => saveDeskPatient({ ...patient, emergencyDismissed: true }), record => {
+              setPatients(previous => previous.map(row => row.id === id ? record : row));
+              setSelectedPatient(previous => previous?.id === id ? record : previous);
+            });
+          }} onSelectPatient={selectPatient} activePanel={rightPanel} onPanelChange={setRightPanel} onHoverChange={setHighlightedTab}/>
         </div>
       </div>
       <Divider sx={{ backgroundColor: "#0a4a6e", height: 2 }} />
       {/* ── Main workspace with responsive split ── */}
-      <div className="flex-1 flex gap-[5px] min-h-0 relative px-1" style={{ background: "var(--color-surface-alt)" }}>
+      <div className="desk-workspace flex-1 flex gap-[5px] min-h-0 relative px-1" style={{ background: "var(--color-surface-alt)" }}>
         <>
             {/* Left Section - Prescription Tabs + Active Tab Content */}
             <div
               ref={leftPanelRef}
-              className={`flex flex-col overflow-hidden min-w-0 mt-[8px] mb-[8px] shadow-sm transition-all duration-300 ${
+              className={`desk-prescription flex flex-col overflow-hidden min-w-0 mt-[8px] mb-[8px] shadow-sm transition-all duration-300 ${
                 isTabletView
                   ? isRightPanelExpanded ? 'flex-[5]' : 'flex-1'
                   : 'flex-none'
@@ -385,18 +468,21 @@ export default function OPDeskScreen({ user, onLogout }) {
               {/* Tabs + toolbar share one row — tab buttons on the left, action
                   buttons (Clear/Paste/Preview/Save/Print) right-aligned on the right,
                   matching the reference ribbon-tab layout. */}
-              <div ref={prescriptionTabsRowRef} className="flex-shrink-0 flex items-stretch justify-between px-2"
+              <div ref={prescriptionTabsRowRef} className="desk-toolbar flex-shrink-0 flex items-stretch justify-between px-2"
                 style={{ background: "var(--color-surface-alt)", borderBottom: "1px solid var(--color-border)" }}>
                 <PrescriptionTabs activeTab={activeTab} setActiveTab={setActiveTab} tabCount={tabCount} />
                 <div className="flex items-center flex-shrink-0 pl-3">
                   {activeTab === "carePlan" ? (
+                    <>
+                    <button type="button" className="rounded border px-3 py-1" disabled={busy || !selectedPatient} onClick={handleSaveActiveTab}>Save</button>
                     <ColumnFilterButton
                       columns={TAB_CONFIGS.carePlan.tableColumns.filter(c => c.key !== "no" && c.key !== "actions")}
                       visible={carePlanVisibleCols}
                       onToggle={key => setCarePlanVisibleCols(prev => ({ ...prev, [key]: prev[key] === false ? true : false }))}
                       color={TAB_CONFIGS.carePlan.color}
                     />
-                  ) : activeTab !== "iptime" && (
+                    </>
+                  ) : (
                     <ModernToolbar
                       onClear={() => activeEntryTabRef.current?.clearAll()}
                       onSave={handleSaveActiveTab}
@@ -420,23 +506,23 @@ export default function OPDeskScreen({ user, onLogout }) {
 
               <div className="flex-1 overflow-y-auto min-h-0">
                 {activeTab === "drugs" && (
-                  <PrescriptionEntryTab ref={activeEntryTabRef} config={TAB_CONFIGS.drugs} searchList={medicineList}
+                  <PrescriptionEntryTab ref={activeEntryTabRef} config={tabConfigs.drugs} searchList={medicineList}
                     items={groupDraft?.tabKey === "drugs" ? groupDraftItems : drugs}
                     setItems={groupDraft?.tabKey === "drugs" ? setGroupDraftItems : setDrugs} />
                 )}
                 {activeTab === "lab" && (
-                  <PrescriptionEntryTab ref={activeEntryTabRef} config={TAB_CONFIGS.lab} searchList={labTestList}
+                  <PrescriptionEntryTab ref={activeEntryTabRef} config={tabConfigs.lab} searchList={labTestList}
                     items={groupDraft?.tabKey === "lab" ? groupDraftItems : labs}
                     setItems={groupDraft?.tabKey === "lab" ? setGroupDraftItems : setLabs} />
                 )}
                 {activeTab === "services" && (
-                  <PrescriptionEntryTab ref={activeEntryTabRef} config={TAB_CONFIGS.services} items={services} setItems={setServices} searchList={serviceList} />
+                  <PrescriptionEntryTab ref={activeEntryTabRef} config={tabConfigs.services} items={services} setItems={setServices} searchList={serviceList} />
                 )}
                 {activeTab === "iptime" && (
-                  <PrescriptionEntryTab ref={activeEntryTabRef} config={TAB_CONFIGS.iptime} items={ipEntries} setItems={setIpEntries} searchList={ipSubjectList} currentMedicName={currentMedicName} />
+                  <PrescriptionEntryTab ref={activeEntryTabRef} config={tabConfigs.iptime} items={ipEntries} setItems={setIpEntries} searchList={ipSubjectList} currentMedicName={currentMedicName} />
                 )}
                 {activeTab === "carePlan" && (
-                  <PrescriptionEntryTab ref={activeEntryTabRef} config={TAB_CONFIGS.carePlan} items={carePlanItems} setItems={setCarePlanItems} searchList={medConditionList} visibleColOverrides={carePlanVisibleCols} />
+                  <PrescriptionEntryTab ref={activeEntryTabRef} config={tabConfigs.carePlan} items={carePlanItems} setItems={setCarePlanItems} searchList={medConditionList} visibleColOverrides={carePlanVisibleCols} />
                 )}
               </div>
             </div>
@@ -470,6 +556,15 @@ export default function OPDeskScreen({ user, onLogout }) {
                 style={{ width: 0, minWidth: 0, flex: "27.5 1 0%", background: "#ffffff", border: "1px solid var(--color-border)" }}
               >
                 <PrescriptionSidePanel
+                  onEditMirror={item => activeEntryTabRef.current?.editItem(item)}
+                  onRemoveMirror={item => {
+                    if (!selectedPatient || !window.confirm("Delete this IP timeline entry?")) return;
+                    const remaining = ipEntries.filter(entry => entry.id !== item.id);
+                    commit(() => saveDeskPatient(selectedPatient, { ipEntries: remaining }), record => {
+                      applySaved(record); setIpEntries(record.consultation.ipEntries);
+                    });
+                  }}
+                  catalogList={{ drugs: medicineList, lab: labTestList, services: serviceList, iptime: ipSubjectList, carePlan: medConditionList }[activeTab]}
                   config={activeConfig}
                   showReport={activeTab === "lab" && labShowReport}
                   reportItems={labs}
@@ -507,7 +602,11 @@ export default function OPDeskScreen({ user, onLogout }) {
                 ...(isTabletView ? {} : { width: 0, flex: "23.5 1 0%" }),
               }}
             >
-              <PreviousVisitsTable visits={visits} patient={selectedPatient} />
+              <PreviousVisitsTable visits={visits} patient={selectedPatient}
+                onUpdatePrescription={(id, changes) => handleProfileUpdate({
+                  previousVisits: (selectedPatient?.previousVisits ?? []).map(visit => visit.sl === id
+                    ? { ...visit, prescription: { ...visit.prescription, ...changes } } : visit),
+                })} />
             </div>
         </>
       </div>

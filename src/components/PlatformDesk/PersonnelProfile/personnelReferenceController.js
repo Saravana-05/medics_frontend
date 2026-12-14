@@ -1,8 +1,7 @@
 // Adapted from the supplied workbook controller. All DOM queries are scoped to the React host.
-import { SEED, OPTIONS as DEFAULT_OPTIONS, HISTORY_DESIGNATION_SEED, HISTORY_QUALIFICATION_SEED, QUAL_WORKBOOK_COMBOS as DEFAULT_QUALIFICATION_OPTIONS } from "../../../data/personnelData";
 export function mountPersonnelReference(root, storage) {
-  const OPTIONS = { ...DEFAULT_OPTIONS, ...storage.lookups };
-  const QUAL_WORKBOOK_COMBOS = { ...DEFAULT_QUALIFICATION_OPTIONS, ...storage.lookups };
+  const OPTIONS = storage.lookups;
+  const QUAL_WORKBOOK_COMBOS = storage.lookups;
   let persist = persistBase,
     renderFields = renderFieldsBase,
     render = renderBase;
@@ -13,66 +12,7 @@ export function mountPersonnelReference(root, storage) {
     signal: events.signal
   });
   let renderExtraAssignments;
-  const KEY = 'emedics-personnel-profile-crud-v1';
-  let records;
-  try {
-    const s = JSON.parse(storage.getItem(KEY));
-    records = Array.isArray(s) ? s : structuredClone(SEED);
-  } catch {
-    records = structuredClone(SEED);
-  } /* v25: Profile_Status replaces Current_Visibility. Preserve any v24 user-edited status and migrate older saved records. */
-  let needsStatusMigration = false;
-  for (const rec of records) {
-    if (!['Active & Visible', 'Inactive & Hidden'].includes(rec.Profile_Status)) {
-      rec.Profile_Status = rec.Current_Visibility === 'Active' ? 'Active & Visible' : 'Inactive & Hidden';
-      needsStatusMigration = true;
-    }
-    if (Object.prototype.hasOwnProperty.call(rec, 'Current_Visibility')) {
-      delete rec.Current_Visibility;
-      needsStatusMigration = true;
-    }
-  }
-  for (const rec of records) {
-    if (!rec.Name_Prefix || rec.Name_Prefix === '') {
-      rec.Name_Prefix = rec._ui_name_prefix || (rec.Qualified_Discipline === 'Medical Discipline' ? 'Dr.' : '<None>');
-      needsStatusMigration = true;
-    }
-    if (rec._ui_name_prefix !== undefined) {
-      delete rec._ui_name_prefix;
-      needsStatusMigration = true;
-    }
-    if (Object.hasOwn(rec, 'Photo_Dt')) {
-      delete rec.Photo_Dt;
-      needsStatusMigration = true;
-    }
-    if (Object.hasOwn(rec, 'Photo_Dt_Precise')) {
-      delete rec.Photo_Dt_Precise;
-      needsStatusMigration = true;
-    }
-    if (Object.hasOwn(rec, 'Photo_Precise')) {
-      delete rec.Photo_Precise;
-      needsStatusMigration = true;
-    }
-    if (Object.hasOwn(rec, 'Lattitude')) {
-      if (!rec.Latitude) rec.Latitude = rec.Lattitude;
-      delete rec.Lattitude;
-      needsStatusMigration = true;
-    }
-    if (Object.hasOwn(rec, 'Qualification_Hostory_ID')) {
-      if (!rec.Qualification_History_ID) rec.Qualification_History_ID = rec.Qualification_Hostory_ID;
-      delete rec.Qualification_Hostory_ID;
-      needsStatusMigration = true;
-    }
-    if (!rec.Qualified_Discipline) {
-      rec.Qualified_Discipline = (SEED.find(p => p.Staff_ID === rec.Staff_ID) || {}).Qualified_Discipline || '<None>';
-    }
-  }
-  if (needsStatusMigration) {
-    try {
-      storage.setItem(KEY, JSON.stringify(records));
-    } catch {/* Keep migrated values in memory if local persistence is unavailable. */
-      /* Optional compatibility write or read. */}
-  }
+  let records = structuredClone(storage.profiles);
   let selected = records[0]?.Staff_ID || '',
     mode = 'view',
     draft = null,
@@ -92,15 +32,7 @@ export function mountPersonnelReference(root, storage) {
     care: [['Care_Of_Relationship', 'Relationship'], ['Care_Of_Name', 'C/o. Name'], ['Care_Of_Phone-1', 'C/o. Phone-1'], ['Care_Of_Phone-2', 'C/o. Phone-2']]
   };
   const current = () => records.find(r => r.Staff_ID === selected);
-  function persistBase() {
-    try {
-      storage.setItem(KEY, JSON.stringify(records));
-      return true;
-    } catch {
-      msg('Browser storage is full. Changes were not persisted.');
-      return false;
-    }
-  }
+  function persistBase() { return false; }
   function msg(s) {
     $('msg').textContent = s;
   }
@@ -247,7 +179,7 @@ export function mountPersonnelReference(root, storage) {
     const person = draft || current();
     const pic = person?.Photo || '';
     const photoSource = pic.startsWith('data:image/') ? pic
-      : pic && person.Staff_ID ? storage.photoUrl(person.Staff_ID) + '?file=' + encodeURIComponent(pic) : '';
+      : pic && person.Staff_ID ? storage.photoUrl(person.Staff_ID) + '&file=' + encodeURIComponent(pic) : '';
     $('portrait').innerHTML = photoSource ? `<img alt="Personnel photo" src="${safe(photoSource)}">` : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="31" r="18"/><path d="M15 91c0-25 16-37 35-37s35 12 35 37"/></svg>';
     $('upload').disabled = $('shootPhoto').disabled = $('clearPhoto').disabled = mode === 'view';
     updateProfileIdentity();
@@ -460,7 +392,7 @@ export function mountPersonnelReference(root, storage) {
   render();
   msg('Select an existing personnel record, or click New.');
   (function () {
-    const fieldNames = Object.keys(SEED[0] || {});
+    const fieldNames = [...new Set(Object.values(schema).flat().map(([key]) => key))];
     const defaultFields = ['Qualified_Discipline', 'Staff_Name', 'Initial', 'Designation'];
     const captions = {
       Profile_Status: 'Profile Status',
@@ -471,6 +403,11 @@ export function mountPersonnelReference(root, storage) {
       Qualification_Hostory_ID: 'Qualification History ID'
     };
     const stampDefs = [['All Discipline', null, 'all'], ['Medical Discipline', 'Medical Discipline', 'medical'], ['Nursing Discipline', 'Nursing Discipline', 'nursing'], ['Allied Healthcare', 'Allied & Healthcare Discipline', 'paramedical'], ['Dental Discipline', 'Dental Discipline', 'medical'], ['Pharmacy Discipline', 'Pharmacy Discipline', 'support'], ['Admin Discipline', 'Administration Discipline', 'admin'], ['Support Discipline', 'Support Discipline', 'support']];
+    const knownDisciplines = new Set(stampDefs.map(([, value]) => value));
+    for (const value of new Set([...(OPTIONS.Qualified_Discipline ?? []), ...records.map(record => record.Qualified_Discipline)])) {
+      if (value && value !== '<None>' && !knownDisciplines.has(value)) stampDefs.push([value, value, 'support']);
+    }
+
     // Local, dependency-free outline icons for each discipline (inherit stamp colour).
     const stampIconPaths = {
       all: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -602,7 +539,6 @@ export function mountPersonnelReference(root, storage) {
       startNewHistory = startNewHistoryBase,
       saveQualificationHistory = saveQualificationHistoryBase,
       saveHistory = saveHistoryBase;
-    const HISTORY_KEY = 'emedics-personnel-history-v1';
     const $h = id => root.getElementById(id);
     const eh = s => String(s ?? '').replace(/[&<>"']/g, c => ({
       '&': '&amp;',
@@ -617,18 +553,8 @@ export function mountPersonnelReference(root, storage) {
     }
     const isIsoDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
     const displayDate = s => isIsoDate(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : String(s || '');
-    let desigHistory, qualHistory;
-    try {
-      const saved = JSON.parse(storage.getItem(HISTORY_KEY) || 'null');
-      desigHistory = Array.isArray(saved?.Designation_History) ? saved.Designation_History : HISTORY_DESIGNATION_SEED;
-      qualHistory = Array.isArray(saved?.Qualification_History) ? saved.Qualification_History : HISTORY_QUALIFICATION_SEED;
-    } catch {
-      desigHistory = HISTORY_DESIGNATION_SEED;
-      qualHistory = HISTORY_QUALIFICATION_SEED;
-    }
-    // Keep historical sample records independent of their seed arrays during edits.
-    desigHistory = structuredCloneSafe(desigHistory);
-    qualHistory = structuredCloneSafe(qualHistory);
+    let desigHistory = structuredClone(storage.designations);
+    let qualHistory = structuredClone(storage.qualifications);
     function structuredCloneSafe(v) {
       return JSON.parse(JSON.stringify(v));
     }
@@ -654,19 +580,6 @@ export function mountPersonnelReference(root, storage) {
       return QUAL_WORKBOOK_COMBOS[field] || [];
     }
 
-    // Hydrate the three API tables before initializing the reference panels.
-    const V29_BUNDLE_KEY = 'emedics-personnel-transaction-v29';
-    let v29Stored = null;
-    try {
-      v29Stored = JSON.parse(storage.getItem(V29_BUNDLE_KEY) || 'null');
-    } catch {
-      /* Optional compatibility write or read. */
-    }
-    if (v29Stored && Array.isArray(v29Stored.Staff_Profile) && Array.isArray(v29Stored.Designation_History) && Array.isArray(v29Stored.Qualification_History)) {
-      records = structuredCloneSafe(v29Stored.Staff_Profile);
-      desigHistory = structuredCloneSafe(v29Stored.Designation_History);
-      qualHistory = structuredCloneSafe(v29Stored.Qualification_History);
-    }
     // Existing saved profiles may use v27/v28 column names; migrate in memory.
     for (const p of records) {
       if ('Lattitude' in p) {
@@ -804,18 +717,7 @@ export function mountPersonnelReference(root, storage) {
       el.value = v;
     }
     populateQualificationCombos();
-    function persistHistoryBase() {
-      try {
-        storage.setItem(HISTORY_KEY, JSON.stringify({
-          Designation_History: desigHistory,
-          Qualification_History: qualHistory
-        }));
-        return true;
-      } catch {
-        msg('The history could not be saved in browser storage.');
-        return false;
-      }
-    }
+    function persistHistoryBase() { return false; }
     const CONFIG = {
       Designation: {
         list: () => desigHistory,

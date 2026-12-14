@@ -42,7 +42,7 @@ const SIDEBAR_WIDTH = 78;
 const GAP           = 8;
 const BOTTOM_MARGIN = 16;
 
-export default function LeftSidebar({ activePanel, onPanelChange, patient, onHoverChange, visitPeriods, previousVisits, onVisitPeriodsRun }) {
+export default function LeftSidebar({ activePanel, onPanelChange, patient, onHoverChange, visitPeriods, previousVisits, onVisitPeriodsRun, onUpdatePatient }) {
   const [hoveredKey,  setHoveredKey]  = useState(null);
   const [panelTop,    setPanelTop]    = useState(0);
   const [panelHeight, setPanelHeight] = useState(480);
@@ -101,6 +101,7 @@ export default function LeftSidebar({ activePanel, onPanelChange, patient, onHov
           <PatientInfoPanel
             key={patient.id || patient.patientId}
             patient={patient}
+            onUpdate={onUpdatePatient}
             isPopup
             popupWidth={effectivePanelWidth}
             popupHeight={panelHeight}
@@ -112,11 +113,8 @@ export default function LeftSidebar({ activePanel, onPanelChange, patient, onHov
           <ChronicAllergyPanel 
             patient={patient} 
             panelHeight={panelHeight}
-            onUpdate={(updatedItems) => {
-              if (patient) {
-                patient.chronicAllergy = updatedItems;
-              }
-            }}
+            onUpdate={items => onUpdatePatient?.({ chronicAllergy: items })}
+            onUpdateGynac={gynacInfo => onUpdatePatient?.({ gynacInfo })}
           />
         );
         break;
@@ -126,11 +124,7 @@ export default function LeftSidebar({ activePanel, onPanelChange, patient, onHov
             key={patient?.id || patient?.patientId}
             patient={patient} 
             panelHeight={panelHeight}
-            onUpdate={(updatedItems) => {
-              if (patient) {
-                patient.family = updatedItems;
-              }
-            }}
+            onUpdate={items => onUpdatePatient?.({ family: items })}
           />
         );
         break;

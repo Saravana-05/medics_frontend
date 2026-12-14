@@ -1,6 +1,4 @@
 import { Pill, FlaskConical, Settings as ServicesIcon, Clock, ClipboardList } from "lucide-react";
-import labTestDetails from "../data/labTestDetails.json";
-import ipAdvice from "../data/ipAdvice.json";
 
 /* ── shared dropdown option sets that Lab/Service reuse verbatim ── */
 const SIMPLE_SEARCH_ONLY = {
@@ -147,15 +145,7 @@ export const TAB_CONFIGS = {
 
     // Auto-populate the report-view's Unit/Bio-Ref/Specimen from the test catalog
     // the moment a test is added; Observed Value stays blank for the user to fill in.
-    enrichItem: (draft) => {
-      const details = labTestDetails[draft.name] || {};
-      return {
-        unit: details.unit || "",
-        bioRef: details.bioRef || "",
-        specimen: details.specimen || "",
-        observedValue: "",
-      };
-    },
+    enrichItem: () => ({ unit: "", bioRef: "", specimen: "", observedValue: "" }),
 
     sidePanel: {
       // Lab's panel has two states — a prescription list, and a results/report view.
@@ -252,7 +242,7 @@ export const TAB_CONFIGS = {
     filters: { typeOptions: ["Currently Live", "All"] },
 
     fieldOptions: {
-      notes: ipAdvice,
+      notes: [],
       entryType: ["Support", "Instruction"],
     },
 

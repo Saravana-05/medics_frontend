@@ -8,6 +8,7 @@ import FrontOfficeDeskScreen from "../pages/FrontOfficeDeskScreen";
 import PlatformDeskScreen from "../pages/PlatformDeskScreen";
 import OPAppointmentsScreen from "../pages/OPAppointmentsScreen/OPAppointmentsScreen";
 import MainMenu2 from "../pages/MainMenu2/MainMenu2";
+import DropdownList from "../pages/DropdownList";
 import Staff from "../components/PlatformDesk/Staff";
 import HospitalCredentials from "../pages/HospitalCredentials/HospitalCredentials";
 
@@ -54,6 +55,8 @@ export default function AppRouter({ user, onLogin, onLogout }) {
             </ProtectedRoute>
           }
         />
+
+        <Route path="/dropdowns" element={<DropdownList />} />
 
         <Route
           path={ROUTES.PERSONNEL}
