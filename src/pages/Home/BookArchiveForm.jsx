@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  backupAllBooks, backupBook, getBackups, getBackupSettings, inspectBackup, readActiveBook, restoreBook, restoreCreateBook,
+  backupAllBooks, backupBook, getBackups, getBackupSettings, inspectBackup, readActiveBook, restoreAllBooks, restoreBook, restoreCreateBook,
 } from "../../services/bookService";
 import BookYearPicker from "./BookYearPicker";
 
@@ -25,10 +25,10 @@ export default function BookArchiveForm({ mode, onDismiss }) {
   const active = readActiveBook();
   const create = mode === "restore-create";
   const title = archiveTitles[mode];
-  const fromAllBackup = create && backupMode === "all" && !browsed;
+  const fromAllBackup = create && backupMode === "all";
+  const canRestore = fromAllBackup ? Boolean(browsed || selectedArchive) : Boolean(selectedBook);
   const archives = [...new Set(backups?.map((backup) => backup.backup_zip_path))];
-  const books = browsed?.books
-    ?? (fromAllBackup ? backups?.filter((backup) => backup.backup_zip_path === selectedArchive) : backups);
+  const books = browsed?.books ?? backups;
   const archiveLabel = mode === "backup-all" ? "All" : active?.book_code;
   const archiveName = archiveLabel && sourceDrive ? archiveLabel + sourceDrive : "";
   const archiveFolder = mode === "backup-all" ? "AllBack" + sourceDrive : archiveName;
@@ -92,7 +92,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || (create && !selectedBook)) return;
+    if (busy || (create && !canRestore)) return;
     if ((mode === "restore" || mode === "backup") && !active) {
       setError("Open the book first.");
       return;
@@ -105,7 +105,16 @@ export default function BookArchiveForm({ mode, onDismiss }) {
     setError("");
     setMessage("");
     try {
-      if (create) {
+      if (fromAllBackup) {
+        const result = await restoreAllBooks({ backupZipPath: selectedArchive, tempToken: browsed?.temp_token });
+        if (browsed) clearSelection();
+        if (result.restored.length) {
+          setMessage("Restored " + result.restored.length + " book(s). They are available in Open Books.");
+        }
+        if (result.failed.length) {
+          setError(result.failed.map(({ book_code, reason }) => book_code + ": " + reason).join("\n"));
+        }
+      } else if (create) {
         const selection = {
           mode: browsed?.mode ?? selectedBook.mode,
           backupZipPath: selectedBook.backup_zip_path,
@@ -193,7 +202,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
           </p>
         )}
         {mode === "restore" && <p className="text-sm text-slate-600">Restoring overwrites the current book database.</p>}
-        {fromAllBackup && (
+        {fromAllBackup && !browsed && (
           <label className="block text-sm font-semibold">
             All Backup ZIP
             <select className="mt-1 block w-full rounded-md border px-3 py-2" value={selectedArchive}
@@ -207,7 +216,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
             </select>
           </label>
         )}
-        {create && (!fromAllBackup || selectedArchive) && (
+        {create && !fromAllBackup && (
           <BookYearPicker books={books} selectedBook={selectedBook} disabled={busy}
             onSelect={(book) => {
               setSelectedBook(book);
@@ -224,9 +233,9 @@ export default function BookArchiveForm({ mode, onDismiss }) {
         {message && <p role="status" className="break-words text-sm text-green-700">{message}</p>}
         {error && <p role="alert" className="whitespace-pre-line text-sm text-red-700">{error}</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={busy || (!browsed && !drive) || (create && !selectedBook)}
+          <button type="submit" disabled={busy || (!browsed && !drive) || (create && !canRestore)}
             className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {mode.startsWith("restore") ? "Restore" : "Back Up"}
+            {fromAllBackup ? "Restore All Books" : restoring ? "Restore" : "Back Up"}
           </button>
           <button type="button" disabled={busy} onClick={onDismiss} className="rounded-md border px-4 py-2 text-sm">
             Close

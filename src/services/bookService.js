@@ -144,3 +144,9 @@ export async function restoreCreateBook({ mode, backupZipPath, bookCode, tempTok
   const { data } = await booksApi.post("/restore-create", { mode, ...source, book_code: bookCode, confirm_overwrite: confirmOverwrite });
   return data;
 }
+
+export async function restoreAllBooks({ backupZipPath, tempToken }) {
+  const source = tempToken ? { temp_token: tempToken } : { backup_zip_path: backupZipPath };
+  const { data } = await booksApi.post("/restore-all", source);
+  return data;
+}

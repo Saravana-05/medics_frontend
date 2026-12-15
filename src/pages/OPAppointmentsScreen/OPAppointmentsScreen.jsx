@@ -3,7 +3,14 @@ import { ArrowLeft, Check, GripVertical, MoreHorizontal, Pencil, Plus, RotateCcw
 import { useNavigate } from "react-router-dom";
 import appointmentMock from "../../data/opAppointmentMock.json";
 import "./OPAppointmentsScreen.css";
-import { API_BASE_URL } from "../../config/apiConfig";
+import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
+import { readActiveBook } from "../../services/bookService";
+
+function fetchAppointment(path, options = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("X-Book-Code", readActiveBook()?.book_code ?? "");
+  return fetch(BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/op-appointments/" + path, { ...options, headers });
+}
 
 const TABS = appointmentMock.tabs;
 const APPOINTMENT_SESSIONS = [1, 2, 3, 4, 5].map(number => `Session ${number}`);
@@ -437,7 +444,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     let nextSlots;
     try {
       const query = new URLSearchParams({ doctor, appointment_date: date });
-      const response = await fetch(`${API_BASE_URL}/api/v1/op-appointments/slots?${query}`, {
+      const response = await fetchAppointment(`slots?${query}`, {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error("Unable to load appointment slots.");
@@ -508,7 +515,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     setBookingError("");
     setBookingPending(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/op-appointments/bookings${path}`, {
+      const response = await fetchAppointment(`bookings${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -809,7 +816,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     const controller = new AbortController();
     setOptions(null);
     setOptionsError("");
-    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups/options", { signal: controller.signal })
+    fetchAppointment("checkups/options", { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("Unable to load doctors and medic staff.");
         const choices = await response.json();
@@ -831,7 +838,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     const controller = new AbortController();
     setPending(true);
     const query = new URLSearchParams({ doctor, appointment_date: appointmentDay });
-    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups?" + query, { signal: controller.signal })
+    fetchAppointment("checkups?" + query, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("Unable to load preliminary checkups.");
         const result = await response.json();
@@ -912,7 +919,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     setApiError("");
     setPending(true);
     try {
-      const response = await fetch(API_BASE_URL + "/api/v1/op-appointments/checkups", {
+      const response = await fetchAppointment("checkups", {
         method: selectedRow.checkup ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -949,7 +956,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     if (!doctor || !historyToken || mode === "idle") return;
     const controller = new AbortController();
     const query = new URLSearchParams({ doctor, appointment_date: appointmentDay, token: historyToken });
-    fetch(API_BASE_URL + "/api/v1/op-appointments/checkups/history?" + query, { signal: controller.signal })
+    fetchAppointment("checkups/history?" + query, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("Unable to load previous information.");
         const result = await response.json();
@@ -1183,7 +1190,7 @@ function mergeSlotStructures(data) {
 }
 
 async function slotSettingsRequest(path, method = "GET", data, signal) {
-  const response = await fetch(API_BASE_URL + "/api/v1/op-appointments/" + path, {
+  const response = await fetchAppointment(path, {
     method, signal,
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });

@@ -793,3 +793,32 @@
   #personnel-panel .section, #personnel-panel .fields, #personnel-panel .summary > * { min-width: 0; max-width: 100%; }
   #history-panel #qualificationHistoryForm .history-field { grid-template-columns: minmax(95px, 35%) minmax(0, 1fr); }
 }
+
+.clinical-division-picker { min-width: 0; }
+.clinical-division-trigger {
+  width: 100%; height: var(--grid-row-height); text-align: left; padding: 4px 18px 4px 12px;
+  border: 1px solid #8dbdae; border-radius: 1px; background: white; color: #111827;
+}
+.clinical-division-trigger, .clinical-division-options button {
+  font: 400 var(--fs-value) / 1.2 Inter, "Segoe UI", Arial, sans-serif;
+  letter-spacing: normal;
+}
+.clinical-division-trigger { position: relative; }
+.clinical-division-trigger:focus-visible { outline: 2px solid #a1dfd6; }
+.clinical-division-trigger::after {
+  content: ""; position: absolute; right: 6px; top: 50%;
+  width: 6px; height: 6px; border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor; transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.clinical-division-options {
+  position: fixed; inset: auto; margin: 0; padding: 0; overflow: auto;
+  border: 1px solid #7eb6b1; background: white; color: inherit;
+}
+.clinical-division-options button {
+  display: block; width: 100%; text-align: left; border: 0;
+  background: white; color: #111827; padding: 4px 12px;
+}
+.clinical-division-options button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: Highlight; color: HighlightText;
+}

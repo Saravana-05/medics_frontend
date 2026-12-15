@@ -82,6 +82,16 @@ export function mountPersonnelReference(root, storage) {
       if (v && !values.includes(String(v))) values.push(String(v));
       control = `<select data-k="${safe(k)}" ${editing ? '' : 'disabled'}>${values.map(o => `<option value="${safe(o)}" ${String(v) === o ? 'selected' : ''}>${safe(o)}</option>`).join('')}</select>`;
     } else control = `<input data-k="${safe(k)}" type="${type}" value="${safe(v)}" ${editing ? '' : 'disabled'} ${k === 'Staff_ID' ? 'maxlength="20"' : ''}>`;
+    if (k === 'Clinical_Division' && editing) {
+      const options = [...new Set(['<None>', ...(OPTIONS[k] ?? []), String(v)])];
+      control = `<div class="clinical-division-picker">
+        <input type="hidden" data-k="${k}" value="${safe(v)}">
+        <button type="button" class="clinical-division-trigger" popovertarget="clinicalDivisionOptions" aria-label="${safe(label)}: ${safe(v)}">${safe(v)}</button>
+        <div id="clinicalDivisionOptions" class="clinical-division-options" popover aria-label="${safe(label)}">
+          ${options.map(option => `<button type="button" data-division="${safe(option)}" aria-pressed="${option === v}">${safe(option)}</button>`).join('')}
+        </div>
+      </div>`;
+    }
     if (k === 'Designation' || k === 'Qualification') {
       // The dated History tabs are the sole editors for these two profile values.
       control = `<input data-k="${safe(k)}" type="text" value="${safe(v)}" disabled aria-label="${safe(label)} (from latest history)">`;
@@ -170,6 +180,32 @@ export function mountPersonnelReference(root, storage) {
       }
       updateProfileIdentity();
     }));
+    const divisionMenu = $('clinicalDivisionOptions');
+    if (divisionMenu) {
+      const picker = divisionMenu.parentElement;
+      const trigger = picker.querySelector('.clinical-division-trigger');
+      const field = picker.querySelector('[data-k]');
+      trigger.addEventListener('click', () => {
+        const rect = trigger.getBoundingClientRect();
+        divisionMenu.style.left = rect.left + 'px';
+        divisionMenu.style.bottom = (window.innerHeight - rect.top + 3) + 'px';
+        divisionMenu.style.width = rect.width + 'px';
+        divisionMenu.style.maxHeight = Math.max(0, rect.top - 8) + 'px';
+      });
+      divisionMenu.addEventListener('click', event => {
+        const option = event.target.closest('[data-division]');
+        if (!option) return;
+        field.value = option.dataset.division;
+        field.dispatchEvent(new Event('input'));
+        trigger.textContent = field.value;
+        trigger.setAttribute('aria-label', 'Clinical Division: ' + field.value);
+        for (const item of divisionMenu.children) {
+          item.setAttribute('aria-pressed', String(item.dataset.division === field.value));
+        }
+        divisionMenu.hidePopover();
+        trigger.focus();
+      });
+    }
     const prefixControl = $('profileNamePrefix');
     if (prefixControl) prefixControl.addEventListener('change', e => {
       if (!draft) return;
