@@ -142,7 +142,7 @@ function EntryFooterBar({
   );
 }
 
-export function ModernToolbar({ onClear, onSave, onPreview, accentColor, accentText }) {
+export function ModernToolbar({ onClear, onSave, onPreview, onPrint, accentColor, accentText }) {
   const darkText = accentText || "white";
   // Precomputed 52/64/76/88/100% tab-color shades. Plain hex values keep
   // these buttons visible in legacy Chrome on Windows 7, which does not
@@ -174,7 +174,7 @@ export function ModernToolbar({ onClear, onSave, onPreview, accentColor, accentT
       <ActionButton label="Paste" shortcutKey="e" bg={shades[1]} hoverBg={hoverShades[1]} textColor="#1f2937" />
       <ActionButton label="Preview" shortcutKey="v" onClick={onPreview} bg={shades[2]} hoverBg={hoverShades[2]} textColor={darkText} />
       <ActionButton label="Save" shortcutKey="s" onClick={onSave} bg={shades[3]} hoverBg={hoverShades[3]} textColor={darkText} />
-      <ActionButton label="Print" shortcutKey="p" bg={shades[4]} hoverBg={hoverShades[4]} textColor={darkText} />
+      <ActionButton label="Print" shortcutKey="p" onClick={onPrint} bg={shades[4]} hoverBg={hoverShades[4]} textColor={darkText} />
     </div>
   );
 }
@@ -240,9 +240,9 @@ function EntryRow({ item, index, columns, isStruck, isSelected, onSelect, onDele
         if (col.key === "name") return (
           <div key="name" className={`${col.width} min-w-0 px-2 py-1 text-left`}>
             <div className={`font-normal text-xs ${preserveFullText ? "whitespace-nowrap" : "truncate"}`} style={{ color: "var(--color-text-base)", fontSize: dataFontSize }}>
-              {item.display.primaryLine ?? item.name}
+              {item.display?.primaryLine ?? item.name}
             </div>
-            {item.display.secondaryLine && (
+            {item.display?.secondaryLine && (
               <div className={`text-xs mt-0.5 font-normal ${preserveFullText ? "whitespace-nowrap" : "truncate"}`} style={{ color: "var(--color-text-base)", fontSize: dataFontSize }}>{item.display.secondaryLine}</div>
             )}
           </div>
@@ -260,14 +260,14 @@ function EntryRow({ item, index, columns, isStruck, isSelected, onSelect, onDele
         if (col.type === "computed") return (
           <div key={col.key} className={`${col.width} px-0.5 py-1 text-center`}>
             <span className="text-xs font-normal" style={{ color: "var(--color-text-base)", fontSize: dataFontSize }}>
-              {item.display[col.key] ?? ""}
+              {item.display?.[col.key] ?? item[col.key] ?? ""}
             </span>
           </div>
         );
         // plain text columns (when/detail/etc.)
         return (
           <div key={col.key} className={`${col.width} ${preserveFullText ? "" : "min-w-0"} px-2 py-1 ${col.align === "center" ? "text-center" : "text-left"}`}>
-            <span className={`text-xs font-normal block ${preserveFullText ? "whitespace-nowrap" : "truncate"}`} style={{ color: "var(--color-text-base)", fontSize: dataFontSize }} title={item.display[col.key] || ""}>{item.display[col.key] ?? ""}</span>
+            <span className={`text-xs font-normal block ${preserveFullText ? "whitespace-nowrap" : "truncate"}`} style={{ color: "var(--color-text-base)", fontSize: dataFontSize }} title={item.display?.[col.key] ?? item[col.key] ?? ""}>{item.display?.[col.key] ?? item[col.key] ?? ""}</span>
           </div>
         );
       })}

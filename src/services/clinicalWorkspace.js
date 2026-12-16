@@ -16,7 +16,10 @@ api.interceptors.response.use(undefined, error => {
   throw new Error(typeof detail === "string" ? detail : (error.response ? "The workspace request failed." : error.message), { cause: error });
 });
 
-export const getDropdowns = signal => api.get("/dropdowns", { signal }).then(({ data }) => data);
+export const getDropdowns = signal => api.get("/dropdowns", { signal }).then(({ data }) => data).catch(error => {
+  if (error.cause?.response?.status === 404) return { items: [] };
+  throw error;
+});
 export const saveDropdown = (item, id) => id
   ? api.put("/dropdowns/" + encodeURIComponent(id), item)
   : api.post("/dropdowns", item);
@@ -24,13 +27,14 @@ export const removeDropdown = id => api.delete("/dropdowns/" + encodeURIComponen
 
 const patients = "/doctor-desk/patients";
 export const getDeskPatients = signal => api.get(patients, { signal }).then(({ data }) => data);
-export async function saveDeskPatient(profile, consultation, create = false) {
-  const payload = { profile, consultation };
+export async function saveDeskPatient(profile, consultation, create = false, prescriber) {
+  const payload = { profile, consultation, prescriber };
   const { data } = create ? await api.post(patients, payload)
     : await api.put(patients + "/" + encodeURIComponent(profile.id), payload);
   return data;
 }
 export const removeDeskPatient = id => api.delete(patients + "/" + encodeURIComponent(id));
+export const getSavedPrescription = (id, signal) => api.get(`${patients}/${encodeURIComponent(id)}/prescription`, { signal }).then(({ data }) => data);
 
 export function useDeskEntries(collection) {
   const [entries, setEntries] = useState([]);

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { API_BASE_URL } from "../../config/apiConfig";
+import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
 import credentialsDesign from "./hospitalCredentials.html?raw";
 import credentialsBridge from "./credentialsBridge.js?raw";
 import "./hospitalCredentials.css";
@@ -14,7 +14,7 @@ export default function HospitalCredentials() {
       navigate("/main-menu-2");
     };
     frame.contentWindow.credentialsRequest = async (section, method = "GET", payload) => {
-      const base = API_BASE_URL.replace(/\/$/, "");
+      const base = BOOKS_API_BASE_URL.replace(/\/+$/, "");
       const response = await fetch(`${base}/api/v1/business-credentials/${section}`, {
         method,
         headers: payload === undefined ? undefined : { "Content-Type": "application/json" },

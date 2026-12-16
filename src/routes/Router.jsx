@@ -11,6 +11,9 @@ import MainMenu2 from "../pages/MainMenu2/MainMenu2";
 import DropdownList from "../pages/DropdownList";
 import Staff from "../components/PlatformDesk/Staff";
 import HospitalCredentials from "../pages/HospitalCredentials/HospitalCredentials";
+import { lazy, Suspense } from "react";
+
+const ReportsPage = lazy(() => import("../pages/ReportsPage"));
 
 // Protected Route Component
 function ProtectedRoute({ children, user, requiredRole }) {
@@ -29,6 +32,7 @@ const ROUTES = {
   OP_DESK: "/opdesk",
   FRONT_DESK: "/frontdesk",
   PLATFORM_DESK: "/platformdesk",
+  REPORTS: "/reports",
   OP_APPOINTMENTS: "/op-appointments",
   MAIN_MENU_2: "/main-menu-2",
   PERSONNEL: "/personnel",
@@ -132,6 +136,24 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           } 
         />
         
+        <Route
+          path={ROUTES.REPORTS}
+          element={
+            <ProtectedRoute user={user} requiredRole="platform">
+              <main className="flex h-dvh flex-col bg-slate-100">
+                <header className="bg-slate-900 px-3 py-2 text-sm text-white">
+                  <Link to={ROUTES.PLATFORM_DESK} className="font-semibold hover:underline">← Platform Desk</Link>
+                </header>
+                <div className="min-h-0 flex-1 overflow-auto">
+                  <Suspense fallback={<p className="p-4" role="status">Loading reports…</p>}>
+                    <ReportsPage />
+                  </Suspense>
+                </div>
+              </main>
+            </ProtectedRoute>
+          }
+        />
+
         {/* Redirect /medics to /medics/ */}
         <Route path="" element={<Navigate to="/" replace />} />
         

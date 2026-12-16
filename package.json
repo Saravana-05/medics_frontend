@@ -23,6 +23,7 @@
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.16.0",
     "recharts": "^3.10.1",
+    "stimulsoft-reports-js": "^2026.4.5",
     "tailwindcss": "^4.2.4"
   },
   "devDependencies": {

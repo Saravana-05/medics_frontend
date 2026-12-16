@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { lazy, Suspense, useState, useRef, useLayoutEffect, useEffect } from "react";
 import { ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
 import AppBar from "../components/AppBar/AppBar";
 import PatientInfoBar from "./OPDeskScreen/PatientInfoBarSection/PatientInfoBar";
@@ -13,6 +13,9 @@ import "./OPDeskScreen/responsive.css";
 import PreviousVisitsTable from "./OPDeskScreen/PreviousVisitsTable";
 import Divider from "@mui/material/Divider";
 import { transitionPatient } from "./OPDeskScreen/patientWorkflow";
+import medicines from "../data/medicines.json";
+
+const PrescriptionReportDialog = lazy(() => import("../components/reports/PrescriptionReportDialog"));
 
 // IP Time-line's Medic column: the doctor assigned to the OP Desk, shown alongside
 // whoever is actually logged in when that's someone other than the doctor (e.g. a
@@ -83,7 +86,12 @@ export default function OPDeskScreen({ user, onLogout }) {
   }, []);
 
   const options = category => lookupData.filter(item => item.category === category).map(item => item.value);
-  const medicineList = options("Desk_Drug");
+  const configuredMedicines = options("Desk_Drug");
+  const medicineList = configuredMedicines.length ? configuredMedicines : medicines;
+  const drugOptions = (category, field) => {
+    const configured = options(category);
+    return configured.length ? configured : TAB_CONFIGS.drugs.fieldOptions[field];
+  };
   const labTestList = options("Desk_Lab_Test");
   const serviceList = options("Desk_Service");
   const ipSubjectList = options("Desk_IP_Subject");
@@ -91,8 +99,8 @@ export default function OPDeskScreen({ user, onLogout }) {
   const tabConfigs = {
     ...TAB_CONFIGS,
     drugs: { ...TAB_CONFIGS.drugs, fieldOptions: {
-      ...TAB_CONFIGS.drugs.fieldOptions, period: options("Desk_Drug_Period"), when: options("Desk_Drug_When"),
-      detail: options("Desk_Remarks"),
+      ...TAB_CONFIGS.drugs.fieldOptions, period: drugOptions("Desk_Drug_Period", "period"), when: drugOptions("Desk_Drug_When", "when"),
+      detail: drugOptions("Desk_Remarks", "detail"),
     } },
     lab: { ...TAB_CONFIGS.lab, fieldOptions: { detail: options("Desk_Remarks") } },
     services: { ...TAB_CONFIGS.services, fieldOptions: { detail: options("Desk_Remarks") } },
@@ -111,6 +119,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   const [isRightPanelExpanded, setIsRightPanelExpanded] = useState(false);
   const [isTabletView, setIsTabletView] = useState(window.innerWidth < 1024);
   const [drugs, setDrugs] = useState([]);
+  const [prescriptionReport, setPrescriptionReport] = useState(null);
   const [labs, setLabs] = useState([]);
   const [labShowReport, setLabShowReport] = useState(false);
   const [services, setServices] = useState([]);
@@ -247,7 +256,7 @@ export default function OPDeskScreen({ user, onLogout }) {
         prescription: consultation,
       }];
     }
-    return commit(() => saveDeskPatient(result.patient, consultation), record => {
+    return commit(() => saveDeskPatient(result.patient, consultation, false, user?.name), record => {
       applySaved(record);
       handleSave(action === "park" ? "Patient parked and work saved." : "Consultation finalised and saved.");
     });
@@ -256,7 +265,7 @@ export default function OPDeskScreen({ user, onLogout }) {
   function handleSaveActiveTab() {
     if (!selectedPatient) { setFailure("Select a patient first."); return; }
     const field = { drugs: "drugs", lab: "labs", services: "services", iptime: "ipEntries", carePlan: "carePlanItems" }[activeTab];
-    return commit(() => saveDeskPatient(selectedPatient, { [field]: activeItems }), record => {
+    return commit(() => saveDeskPatient(selectedPatient, { [field]: activeItems }, false, user?.name), record => {
       applySaved(record);
       handleSave("Consultation saved.");
     });
@@ -335,6 +344,16 @@ export default function OPDeskScreen({ user, onLogout }) {
   // the logged-in doctor shows alone, but a non-doctor (e.g. a nurse covering
   // for the doctor) shows combined with the assigned doctor's name.
   const currentMedicName = user?.name || "";
+  const canPreviewPrescription = Boolean(selectedPatient && drugs.length && !groupDraft);
+  function showPrescription() {
+    if (!canPreviewPrescription) return;
+    if (JSON.stringify(drugs) !== JSON.stringify(selectedPatient.consultation?.drugs)) {
+      setFailure("Save the prescription before opening the report.");
+      return;
+    }
+    setFailure("");
+    setPrescriptionReport(selectedPatient.id);
+  }
 
   // Pixel-locks the left panel's RIGHT edge to the First Observation card's
   // right edge, measured at runtime (a hand-computed CSS formula can't track
@@ -446,6 +465,11 @@ export default function OPDeskScreen({ user, onLogout }) {
         </div>
       </div>
       <Divider sx={{ backgroundColor: "#0a4a6e", height: 2 }} />
+      {prescriptionReport && (
+        <Suspense fallback={null}>
+          <PrescriptionReportDialog patientId={prescriptionReport} onClose={() => setPrescriptionReport(null)} />
+        </Suspense>
+      )}
       {/* ── Main workspace with responsive split ── */}
       <div className="desk-workspace flex-1 flex gap-[5px] min-h-0 relative px-1" style={{ background: "var(--color-surface-alt)" }}>
         <>
@@ -486,7 +510,9 @@ export default function OPDeskScreen({ user, onLogout }) {
                     <ModernToolbar
                       onClear={() => activeEntryTabRef.current?.clearAll()}
                       onSave={handleSaveActiveTab}
-                      onPreview={activeTab === "lab" ? () => setLabShowReport(v => !v) : undefined}
+                      onPreview={activeTab === "lab" ? () => setLabShowReport(v => !v)
+                        : activeTab === "drugs" && canPreviewPrescription ? showPrescription : undefined}
+                      onPrint={activeTab === "drugs" && canPreviewPrescription ? showPrescription : undefined}
                       accentColor={activeConfig?.color}
                       accentText={activeTab === "drugs" ? "#111827" : activeConfig?.colorText}
                     />
