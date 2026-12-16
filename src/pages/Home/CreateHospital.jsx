@@ -1,3 +1,4 @@
+import CreateBookScreen from "./CreateBookScreen";
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Calendar, UserRound, Lock, Phone, MapPin, ArrowLeft, Cross } from "lucide-react";
@@ -15,7 +16,7 @@ function Field({ icon: Icon, ...props }) {
   );
 }
 
-export default function CreateHospital({ onDismiss } = {}) {
+function HospitalRegistration({ onDismiss } = {}) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
@@ -171,4 +172,10 @@ export default function CreateHospital({ onDismiss } = {}) {
       </div>
     </div>
   );
+}
+
+
+export default function CreateHospital(props) {
+  const [searchParams] = useSearchParams();
+  return searchParams.get("mode") === "registration" ? <HospitalRegistration {...props} /> : <CreateBookScreen {...props} />;
 }

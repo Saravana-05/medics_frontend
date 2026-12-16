@@ -1,76 +1,81 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { getBooks, openBook, readLastOpenedBook } from "../../services/bookService";
-import BookYearPicker from "./BookYearPicker";
-
-const buttonClass = "rounded-md border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+import { useNavigate } from "react-router-dom";
+import { getBooks, getLastOpenedBook, openBook } from "../../services/bookService";
+import FileManagementShell, { sessionName } from "./FileManagementShell";
 
 export default function CompanyBooks({ onDismiss } = {}) {
-  const { state } = useLocation();
-  const fromMainMenu = state?.fromMainMenu || state?.from === "/main-menu-2";
-  const [books, setBooks] = useState(null);
-  const [selectedBook, setSelectedBook] = useState(null);
-  const [pending, setPending] = useState(false);
+  const navigate = useNavigate();
+  const dismiss = onDismiss ?? (() => navigate("/main-menu-2"));
+  const [records, setRecords] = useState([]);
+  const [company, setCompany] = useState("");
+  const [code, setCode] = useState("");
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const periodsFor = (rows, name) => rows.filter(book => book.company_name === name)
+    .sort((a, b) => b.financial_year.localeCompare(a.financial_year) || b.book_code.localeCompare(a.book_code));
+  const companies = [...new Set(records.map(book => book.company_name))].sort((a, b) => a.localeCompare(b));
+  const filtered = companies.filter(name => name.toLowerCase().includes(search.trim().toLowerCase()));
+  const periods = periodsFor(records, company);
+  const selected = filtered.includes(company) && periods.find(book => book.book_code === code);
 
   useEffect(() => {
     const controller = new AbortController();
-    getBooks(controller.signal).then((available) => {
+    Promise.all([getBooks(controller.signal), getLastOpenedBook(controller.signal)]).then(([rows, last]) => {
       if (controller.signal.aborted) return;
-      const last = readLastOpenedBook();
-      const hospitalBooks = available.filter((book) => book.company_name === last?.company_name);
-      setBooks(available);
-      setSelectedBook(
-        hospitalBooks.find((book) => book.book_code === last?.book_code)
-        ?? hospitalBooks.find((book) => book.financial_year === last?.financial_year)
-        ?? hospitalBooks.sort((first, second) => second.financial_year.localeCompare(first.financial_year))[0]
-        ?? null,
-      );
-    }).catch((failure) => {
+      const book = rows.find(row => row.book_code === last.book_code);
+      const name = book?.company_name ?? rows.map(row => row.company_name).sort((a, b) => a.localeCompare(b))[0] ?? "";
+      setRecords(rows);
+      setCompany(name);
+      setCode(book?.book_code ?? periodsFor(rows, name)[0]?.book_code ?? "");
+    }).catch(failure => {
       if (!controller.signal.aborted) setError(failure.message);
+    }).finally(() => {
+      if (!controller.signal.aborted) setBusy(false);
     });
     return () => controller.abort();
   }, []);
 
-  async function openSelectedBook(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!selectedBook || pending) return;
-    setPending(true);
+    if (!selected || busy) return;
+    setBusy(true);
     setError("");
     try {
-      await openBook(selectedBook.book_code);
-      onDismiss?.();
+      await openBook(code);
+      dismiss();
     } catch (failure) {
       setError(failure.message);
-    } finally {
-      setPending(false);
+      setBusy(false);
     }
   }
 
-  return (
-    <div className={onDismiss ? "" : "min-h-screen bg-slate-100 px-4 py-10"}>
-      <section className="mx-auto max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
-        <h1 className="mb-3 text-xl font-bold text-slate-900">Open Books</h1>
-        <nav className="mb-5 flex flex-wrap gap-4 text-sm font-semibold text-blue-700">
-          {onDismiss ? (
-            <button type="button" onClick={onDismiss}>Back to Main Menu</button>
-          ) : (
-            <Link to={fromMainMenu ? "/main-menu-2" : "/"}>
-              {fromMainMenu ? "Back to Main Menu" : "Back to Login"}
-            </Link>
-          )}
-
-        </nav>
-        {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-        {!books && !error && <p role="status">Loading companies…</p>}
-        {books?.length === 0 && <p>No books available.</p>}
-        {books?.length > 0 && (
-          <form onSubmit={openSelectedBook} className="space-y-4" aria-busy={pending}>
-            <BookYearPicker books={books} selectedBook={selectedBook} onSelect={setSelectedBook} disabled={pending} />
-            <button type="submit" className={buttonClass} disabled={pending || !selectedBook}>Open</button>
-          </form>
-        )}
-      </section>
-    </div>
-  );
+  return <FileManagementShell title="Open Books" subtitle="Select a book and financial period."
+    headerAction={<input aria-label="Search business names" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />}>
+    <form className="fm-form fm-open-screen" onSubmit={submit}>
+      <div className="fm-body">
+        <div className="fm-two fm-open-columns">
+          <section className="fm-block"><h2>Business Name <span className="fm-count">{filtered.length} Books</span></h2>
+            <div className="fm-selection">{filtered.map(name => <button key={name} type="button" aria-pressed={company === name}
+              onClick={() => { setCompany(name); setCode(periodsFor(records, name)[0].book_code); }}>{name}</button>)}
+              {!filtered.length && <p>{busy ? "Loading…" : "No books available."}</p>}
+            </div>
+          </section>
+          <section className="fm-block"><h2>Financial Period <span className="fm-count">{filtered.includes(company) ? periods.length : 0} periods</span></h2>
+            <div className="fm-selection">{filtered.includes(company) && periods.map(book => <button key={book.book_code} type="button"
+              aria-pressed={book.book_code === code} onClick={() => setCode(book.book_code)}>{book.financial_year}{periods.filter(item => item.financial_year === book.financial_year).length > 1 ? " · " + book.book_code : ""}</button>)}</div>
+          </section>
+        </div>
+        <fieldset className="fm-block fm-summary"><legend>Selected Book-Period</legend>{selected ? selected.company_name + " (" + selected.financial_year + ")" : "Select a book"}</fieldset>
+        <div className="fm-four">
+          <label>User Name<input readOnly value={sessionName()} /></label>
+          <label>Designation<input readOnly value="Administrator" /></label>
+          <label>Current Date<input readOnly value={new Date().toLocaleDateString("en-GB")} /></label>
+          <label>Shift<input readOnly value="1" /></label>
+        </div>
+        {error && <p className="fm-error" role="alert">{error}</p>}
+      </div>
+      <footer className="fm-footer"><button type="button" className="fm-button" onClick={dismiss}>Close</button><button className="fm-button primary" disabled={busy || !selected}>Open Book</button></footer>
+    </form>
+  </FileManagementShell>;
 }

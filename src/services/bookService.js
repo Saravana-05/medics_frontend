@@ -2,7 +2,6 @@ import axios from "axios";
 import { BOOKS_API_BASE_URL } from "../config/apiConfig";
 
 const ACTIVE_BOOK_KEY = "emedix.activeBook";
-const LAST_OPENED_BOOK_KEY = "emedix.lastOpenedBook";
 export const ACTIVE_BOOK_EVENT = "emedix:active-book";
 const booksApi = axios.create({
   baseURL: BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/books",
@@ -17,14 +16,6 @@ const fieldLabels = {
 export function readActiveBook() {
   try {
     return JSON.parse(localStorage.getItem(ACTIVE_BOOK_KEY));
-  } catch {
-    return null;
-  }
-}
-
-export function readLastOpenedBook() {
-  try {
-    return JSON.parse(localStorage.getItem(LAST_OPENED_BOOK_KEY));
   } catch {
     return null;
   }
@@ -78,8 +69,6 @@ export async function createBook({ financialYear, hospitalName, startDate }) {
 export async function openBook(bookCode) {
   const { data } = await booksApi.post("/open", { book_code: bookCode });
   saveActiveBook(data);
-  const { company_name, financial_year, book_code } = data;
-  localStorage.setItem(LAST_OPENED_BOOK_KEY, JSON.stringify({ company_name, financial_year, book_code }));
   return data;
 }
 
@@ -150,3 +139,55 @@ export async function restoreAllBooks({ backupZipPath, tempToken }) {
   const { data } = await booksApi.post("/restore-all", source);
   return data;
 }
+
+export const getLastOpenedBook = signal => booksApi.get("/last-opened", { signal }).then(({ data }) => data);
+export const validateBookPassword = password => booksApi.post("/validate-super-password", { password }).then(({ data }) => data);
+export const createConfiguredBook = settings => booksApi.post("/create", settings).then(({ data }) => data);
+
+export const getBackupDrives = signal =>
+  booksApi.get("/backup/drives", { signal, params: { checked_at: Date.now() } }).then(({ data }) => data);
+
+export const getBackupStatus = (scope, bookCode, signal) =>
+  booksApi.get("/backup/status", {
+    signal,
+    params: { scope, ...(bookCode ? { book_code: bookCode } : {}), checked_at: Date.now() },
+  }).then(({ data }) => data);
+
+export const getBackupHistory = (scope, bookCode, signal) =>
+  booksApi.get("/backup/history", {
+    signal,
+    params: { scope, ...(bookCode ? { book_code: bookCode } : {}) },
+  }).then(({ data }) => data);
+
+export const refreshBackupHistory = (scope, bookCode) =>
+  booksApi.post("/backup/history/refresh", {
+    scope,
+    ...(bookCode ? { book_code: bookCode } : {}),
+  }).then(({ data }) => data);
+
+export const openBackupFolder = (path, scope, bookCode) =>
+  booksApi.post("/backup/open-folder", {
+    path,
+    scope,
+    ...(bookCode ? { book_code: bookCode } : {}),
+  }).then(({ data }) => data);
+
+export const copyBackupFile = (path, scope, bookCode) =>
+  booksApi.post("/backup/copy-file", {
+    path,
+    scope,
+    ...(bookCode ? { book_code: bookCode } : {}),
+  }).then(({ data }) => data);
+
+export const backupCurrentYearBook = (bookCode, drive, user) =>
+  booksApi.post("/backup", {
+    book_code: bookCode,
+    target_drive: drive,
+    backup_user: user,
+  }).then(({ data }) => data);
+
+export const backupAllData = (drive, user) =>
+  booksApi.post("/backup-all", {
+    target_drive: drive,
+    backup_user: user,
+  }).then(({ data }) => data);
