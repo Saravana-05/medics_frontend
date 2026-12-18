@@ -4,7 +4,7 @@ export const mainMenuItems = [
     items: [
       { label: "Open Books", action: "open-books" }, { label: "Create a New Book", action: "create-book" }, { separator: true },
       { label: "Define User" }, { label: "Define User Rights" }, { separator: true },
-      { label: "Back-Up All Books", action: "backup-all" }, { label: "Restore Data by Creating Books", action: "restore-create" }, { separator: true },
+      { label: "Back-Up All Books", action: "backup-all" }, { label: "Restore Data By Creating Book", action: "restore-create" }, { separator: true },
       { label: "Show Profile" }, { label: "Check & Update Data" }, { separator: true },
       { label: "Exit", action: "logout" },
     ],
@@ -43,7 +43,7 @@ export const mainMenuItems = [
     label: "Tools",
     items: [
       { label: "Report File Manager" }, { label: "Show Current Book Profile" }, { separator: true },
-      { label: "Backup Current Book", action: "backup" }, { label: "Restore Current Backup", action: "restore" }, { separator: true },
+      { label: "Backup Current Book", action: "backup" }, { label: "Restore Current-Year Data", action: "restore" }, { separator: true },
       { label: "Shift Closure" }, { label: "Day Closure" }, { label: "Year Closure" }, { separator: true },
       { label: "Wipe All Transaction Data" }, { label: "Wipe Inessential Data" }, { label: "Export Data Settings" },
       { separator: true }, { label: "Delete Book", action: "delete-book" },

@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState } from "react";
+import { Folder, RotateCw, X } from "lucide-react";
+import { getBackupDrives, readActiveBook } from "../../services/bookService";
+import { restoreRequest } from "../../services/restoreService";
+import FileManagementShell from "./FileManagementShell";
+import "./restoreBook.css";
+
+const MODE_NAMES = { all: "All Backup", year: "Specific Year Backup" };
+const PASSWORD_HINT = "Can proceed only with valid password";
+const VALIDATED = "Super Password validated.";
+const INVALID = "Invalid Super Password. Please try again.";
+const EMPTY = "Click Show List or Browse to locate backup files.";
+const CHANGED = "The backup file has changed or is unavailable. Select a live backup after scanning.";
+const EXISTS = "Book already exists in the system. Creation restore cannot overwrite it.";
+const formatDate = value => {
+  const date = new Date(value);
+  return date.toLocaleDateString("en-GB") + " " + date.toLocaleTimeString("en-GB");
+};
+
+function Confirm({ dialog, dismiss }) {
+  const element = useRef(null);
+  useEffect(() => { element.current.showModal(); }, []);
+  return <dialog ref={element} className="restore-dialog" onCancel={dismiss} aria-labelledby="restore-dialog-title">
+    <h2 id="restore-dialog-title">{dialog.title}</h2>
+    <p>{dialog.text}</p>
+    <footer className="fm-footer">
+      {dialog.action && <button type="button" className="fm-button" onClick={dismiss}>Cancel</button>}
+      <button type="button" className="fm-button primary" onClick={() => { dismiss(); dialog.action?.(); }}>{dialog.label ?? "OK"}</button>
+    </footer>
+  </dialog>;
+}
+
+export default function RestoreBookScreen({ creating, onDismiss }) {
+  const active = readActiveBook();
+  const code = active?.book_code;
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [token, setToken] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [drives, setDrives] = useState([]);
+  const [drive, setDrive] = useState("");
+  const [source, setSource] = useState("");
+  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState("all");
+  const [rows, setRows] = useState([]);
+  const [cursor, setCursor] = useState(-1);
+  const [picked, setPicked] = useState(-1);
+  const [scanned, setScanned] = useState(false);
+  const [browsed, setBrowsed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState({ text: PASSWORD_HINT, tone: "ok" });
+  const [dialog, setDialog] = useState(null);
+  const [clock, setClock] = useState(() => new Date());
+  const passwordInput = useRef(null);
+  const driveInput = useRef(null);
+  const focusDrive = useRef(false);
+  const tabs = useRef(null);
+  const cursorRow = useRef(null);
+
+  const selected = rows[picked];
+  const path = creating ? rows[cursor]?.full_path : selected?.folder_path;
+  const expectedFile = code && source ? code + source + ".zip" : "";
+  const destination = path || (!creating && token && drive && expectedFile
+    ? [drive + ":", "Trident", "Skiode", "Backup", "E-medix", expectedFile.slice(0, -4)].join("\\") : "");
+
+  function report(text, tone = "info") { setMessage({ text, tone }); }
+  const request = (url, options = {}) => restoreRequest(url, { token, ...options });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getBackupDrives(controller.signal).then(result => {
+      setDrives(result.drives);
+      setSource(result.source_drive);
+      setDrive(result.drives.some(item => item.letter === result.source_drive) ? result.source_drive : result.drives[0]?.letter ?? "");
+    }).catch(error => {
+      if (!controller.signal.aborted) setMessage({ text: error.message, tone: "error" });
+    });
+    const timer = creating ? null : setInterval(() => setClock(new Date()), 1000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [creating]);
+
+  useEffect(() => {
+    cursorRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [cursor]);
+
+  useEffect(() => {
+    if (token && !busy && focusDrive.current) {
+      focusDrive.current = false;
+      driveInput.current?.focus();
+    }
+  }, [token, busy]);
+
+  function loadRows(result, fromBrowse = false, initialDrive = drive, justAuthorized = false) {
+    const next = result.records;
+    setRows(next);
+    setScanned(true);
+    setBrowsed(fromBrowse);
+    setCursor(creating && next.length ? 0 : -1);
+    setPicked(creating ? -1 : next.findIndex(row => row.drive === initialDrive));
+    const text = creating
+      ? (next.length ? "Select one Book Year to restore." : "No backup records to display.")
+      : (next.some(row => row.drive === initialDrive) ? "Backup selected for restore." : "No matching backup file found on this drive.");
+    report((justAuthorized ? VALIDATED + "\n" : "") + (result.errors.length ? result.errors.join("\n") : text),
+      result.errors.length ? "error" : justAuthorized ? "ok" : "info");
+  }
+
+  async function authenticate() {
+    if (token) return token;
+    try {
+      const result = await restoreRequest("/authorize", { data: { password } });
+      setToken(result.token);
+      setPassword("");
+      setVisible(false);
+      setInvalid(false);
+      focusDrive.current = true;
+      report(VALIDATED, "ok");
+      return result.token;
+    } catch (error) {
+      setInvalid(true);
+      report(error.status === 403 ? INVALID : error.message, "error");
+      requestAnimationFrame(() => { passwordInput.current?.focus(); passwordInput.current?.select(); });
+      return "";
+    }
+  }
+
+  async function scanCurrent(session = token, initialDrive = drive, justAuthorized = false) {
+    const result = await request("/current-year/scan", { token: session, params: { book_code: code } });
+    setDrives(result.drives);
+    loadRows(result, false, initialDrive, justAuthorized);
+  }
+
+  async function enter(showList = false) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const session = await authenticate();
+      if (!session) return;
+      if (creating && showList && drive) {
+        loadRows(await request("/scan-create", { token: session, data: { drive, mode } }), false, drive, !token);
+      } else if (!creating) {
+        await scanCurrent(session, drive, !token);
+      }
+    } catch (error) {
+      report(error.message, "error");
+    } finally { setBusy(false); }
+  }
+
+  async function refreshStatus() {
+    setBusy(true);
+    setReady(false);
+    try {
+      const result = await request("/status", { params: creating ? {} : { book_code: code } });
+      setReady(result.ready);
+      report(result.message, result.ready ? "ok" : "error");
+    } catch (error) {
+      report(error.message, "error");
+    } finally { setBusy(false); }
+  }
+
+  function clearList() {
+    setRows([]);
+    setCursor(-1);
+    setPicked(-1);
+    setScanned(false);
+    setBrowsed(false);
+    report(EMPTY);
+  }
+
+  function selectCurrent(index) {
+    setPicked(index);
+    if (index >= 0) setDrive(rows[index].drive);
+    report(index < 0 ? "No matching backup file found on this drive." : "Backup selected for restore.");
+  }
+
+  async function browse() {
+    setBusy(true);
+    try {
+      if (creating) {
+        const { path: file } = await request("/browse-zip", { data: {} });
+        if (file) loadRows(await request("/inspect-zip", { data: { zip_path: file, mode } }), true);
+      } else {
+        await request("/current-year/open-folder", { data: { book_code: code, drive, folder_path: destination } });
+        report(destination + "\n" + (selected?.file_name || expectedFile));
+      }
+    } catch (error) {
+      report(error.message, "error");
+    } finally { setBusy(false); }
+  }
+
+  async function execute(row) {
+    setBusy(true);
+    try {
+      if (creating) {
+        const result = await request("/create-book", { data: {
+          zip_path: row.full_path, mode, book_code: row.book_code, business_name: row.company_name,
+          financial_period: row.financial_year, expected_mtime: row.mtime,
+        } });
+        setRows(items => items.map(item => item.book_code === row.book_code ||
+          (item.company_name === row.company_name && item.financial_year === row.financial_year) ? { ...item, exists_live: true } : item));
+        setPicked(-1);
+        report(result.message, "ok");
+        setDialog({ title: "Restore Finished", text: result.message });
+      } else {
+        const result = await request("/current-year/run", { data: currentPayload(row) });
+        setReady(false);
+        const text = "Restore is finished. Backup dt. " + formatDate(result.backup_datetime) + " is restored by overwriting the existing data.";
+        report(text, "ok");
+        setDialog({ title: "Restore Finished", text });
+      }
+    } catch (error) {
+      report(error.message, "error");
+    } finally { setBusy(false); }
+  }
+
+  const currentPayload = row => ({ book_code: code, full_path: row.full_path, expected_mtime: row.mtime, restore_user: "Admin" });
+
+  async function confirmRestore() {
+    const row = selected;
+    if (!row || busy || !ready || !token) return;
+    if (!creating) {
+      setBusy(true);
+      try {
+        await request("/current-year/verify", { data: currentPayload(row) });
+      } catch (error) {
+        try { await scanCurrent(); } catch { setPicked(-1); }
+        report(error.status === 404 ? CHANGED : error.message, "error");
+        return;
+      } finally { setBusy(false); }
+    }
+    setDialog({ title: "Confirm Restore", label: "Restore", action: () => execute(row), text: creating
+      ? "Create and restore this Business Financial Year Book?\n\n• " + row.company_name + " (" + row.financial_year + ")\n\nExisting Book Years will not be overwritten."
+      : "This will overwrite the existing data with the selected backup. Confirm to proceed." });
+  }
+
+  const close = () => setDialog({ title: "Close Restore", text: "Close this restore screen?", label: "Close", action: onDismiss });
+  const moveCursor = event => {
+    if (!rows.length || !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    setCursor(previous => event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1
+      : Math.max(0, Math.min(rows.length - 1, previous + (event.key === "ArrowUp" ? -1 : 1))));
+  };
+
+  return <FileManagementShell shellClassName={creating ? "restore-shell restore-create" : "restore-shell restore-current"} titleBarName={creating ? "E-Medic" : active?.company_name}
+    title={creating ? "Restore Data By Creating Book" : "Restore Current-Year Data"}
+    subtitle={creating ? "Create a Business Financial Year Book and restore its data from backup"
+      : active ? active.company_name + " (" + active.financial_year + ")" : "Open a book first."}
+    headerAction={creating && <button id="close" type="button" className="fm-button primary close-icon" aria-label="Close restore module" onClick={close} disabled={busy}><X size={16} /></button>}>
+    <div className="fm-form">
+      <div className="fm-body restore-body">
+        <div className="restore-gate">
+          <div className="restore-pad restore-gate-fields">
+            <form onSubmit={event => { event.preventDefault(); if (!token) enter(); }}>
+              <label htmlFor="superPassword">Super Password</label>
+              <div className="fm-password-control">
+                <input id="superPassword" ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type={visible ? "text" : "password"}
+                  value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
+                  onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
+                <button type="button" disabled={Boolean(token) || busy} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
+              </div>
+            </form>
+            <div className="restore-status"><label htmlFor="status">Software and Data Status</label>
+              <span className="fm-inline"><input id="status" readOnly className={ready ? "fm-ready" : "fm-not-ready"}
+                value={ready ? "File Closed & Ready" : "File Open & Not Ready"} />
+                <button id="check" type="button" className="fm-button primary" aria-label="Refresh status" disabled={!token || busy} onClick={refreshStatus}><RotateCw size={15} /></button>
+              </span>
+            </div>
+          </div>
+          <label className="restore-pad">Select the Drive
+            <select id="drive" ref={driveInput} value={drive} disabled={!token || busy} onChange={event => {
+              const value = event.target.value;
+              if (creating) { setDrive(value); clearList(); }
+              else { setDrive(value); selectCurrent(rows.findIndex(row => row.drive === value)); }
+            }}>
+              {!drive && <option value="">Select</option>}
+              {drives.map(item => <option key={item.letter} value={item.letter}>{item.drive}</option>)}
+            </select>
+          </label>
+        </div>
+        {creating ? <>
+          <section className="restore-list">
+            <div className="restore-list-top">
+              <div className="restore-tabs" role="tablist" aria-label="Backup mode" ref={tabs} onKeyDown={event => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "all" : event.key === "End" ? "year" : mode === "all" ? "year" : "all";
+                if (next !== mode) { setMode(next); clearList(); }
+                tabs.current.querySelector('[data-mode="' + next + '"]').focus();
+              }}>
+                {Object.entries(MODE_NAMES).map(([value, label]) => <button key={value} data-mode={value} role="tab" aria-selected={mode === value}
+                  className="fm-button" disabled={!token || busy} tabIndex={mode === value ? 0 : -1}
+                  onClick={() => { if (mode !== value) { setMode(value); clearList(); } }}>{label}</button>)}
+              </div>
+              <div className="fm-inline restore-list-actions"><button type="button" className="fm-button primary" disabled={busy} onClick={() => enter(true)}>Show List</button>
+                <button type="button" className="fm-button primary" disabled={!token || busy} onClick={browse}><Folder size={14} /> Browse</button></div>
+            </div>
+            <div className="restore-table" tabIndex={0} onKeyDown={moveCursor}>
+              <table><colgroup>{["27px", "44px", "", "85px", "43px", "112px", "134px"].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
+                <thead><tr>{["", "Sl.No.", "Business Name", "Financial Year", "Drive", "Filename", "Backup Date-Time"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+                <tbody>{rows.map((row, index) => <tr key={row.full_path + row.book_code} ref={cursor === index ? cursorRow : null} title={row.exists_live ? EXISTS : undefined}
+                  className={[row.exists_live && "restored", cursor === index && "cursor", picked === index && "picked"].filter(Boolean).join(" ")}
+                  onClick={() => setCursor(index)}>
+                  <td><input type="checkbox" aria-label={"Select " + row.company_name + " " + row.financial_year} checked={picked === index}
+                    disabled={busy || row.exists_live || (picked !== -1 && picked !== index)} onChange={event => {
+                      setPicked(event.target.checked ? index : -1); setCursor(index);
+                    }} /></td><td>{index + 1}</td><td className="business-name">{row.company_name}</td><td>{row.financial_year}</td>
+                  <td>{row.drive}:</td><td>{row.file_name}</td><td>{formatDate(row.modified_at)}</td>
+                </tr>)}</tbody>
+              </table>
+              {!rows.length && <p className="restore-empty">{!token ? "Validate the Super Password and click Show List." : scanned ? "No backup records to display." : EMPTY}</p>}
+            </div>
+            <div className="restore-summary"><span>Selected: {selected ? 1 : 0}</span><span>Records: {rows.length}</span></div>
+          </section>
+          <section className="restore-box restore-source-message">
+            <label className="restore-source-row">Backup Data Location<input readOnly value={destination ? (browsed ? "Selected file: " : "") + destination : ""} /></label>
+            <div className="restore-message-row"><h2>Message</h2><p id="message" className={"restore-" + message.tone} role="status">{message.text}</p></div>
+          </section>
+        </> : <fieldset id="restoreControls" disabled={!token || busy}>
+          <section className="restore-box"><h2>Restore Details</h2><div className="restore-details">
+            <label>Restore from Backup Location<span className="fm-inline"><input id="dest" readOnly value={destination} />
+              <button id="browse" type="button" className="fm-button primary" disabled={!destination} aria-label="Open backup folder" onClick={browse}><Folder size={14} /></button>
+            </span></label>
+            <label>Restore Backup File<input id="file" readOnly value={selected?.file_name ?? ""} /></label>
+            <label>Restore Date-Time<input readOnly value={formatDate(clock)} /></label>
+            <label>Restore User<input readOnly value="Admin" /></label>
+          </div></section>
+          <div className="fm-two restore-lower">
+            <section className="restore-box"><h2>Backup History <button type="button" className="fm-button primary" aria-label="Refresh backup history" onClick={() => {
+              setBusy(true);
+              scanCurrent().catch(error => report(error.message, "error")).finally(() => setBusy(false));
+            }}><RotateCw size={15} /></button></h2>
+              <div className="restore-table"><table><thead><tr>{["No.", "Date-Time", "Drive", "Status"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+                <tbody>{rows.map((row, index) => <tr key={row.full_path} tabIndex={token && !busy ? 0 : -1} className={picked === index ? "selected" : ""}
+                  onClick={() => { if (token && !busy) selectCurrent(index); }} onKeyDown={event => {
+                    if (token && !busy && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectCurrent(index); }
+                  }}><td>{index + 1}</td><td>{formatDate(row.modified_at)}</td><td>{row.drive}:</td><td>{row.status}</td></tr>)}</tbody>
+              </table>{!rows.length && <p className="restore-empty">No backup history available.</p>}</div>
+            </section>
+            <section className="restore-box restore-message"><h2>Message</h2><div className="restore-message-body"><p id="message" className={"restore-" + message.tone} role="status">{message.text}</p>
+              {selected && !ready && <p id="hint" className="fm-error">Close the data file using the status refresh icon first.</p>}</div>
+            </section>
+          </div>
+        </fieldset>}
+      </div>
+      <footer className="fm-footer">
+        {creating ? <span className="restore-target-label">Selected for Restore: <span id="restoreTarget">{selected ? selected.company_name + " — " + selected.financial_year : "No book selected"}</span></span>
+          : <button id="close" type="button" className="fm-button" disabled={!token || busy} onClick={close}>Close</button>}
+        <button id="restore" type="button" className="fm-button primary" disabled={!token || !ready || busy || !selected} onClick={confirmRestore}>Restore</button>
+      </footer>
+    </div>
+    {dialog && <Confirm dialog={dialog} dismiss={() => setDialog(null)} />}
+  </FileManagementShell>;
+}

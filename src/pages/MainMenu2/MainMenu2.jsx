@@ -1,17 +1,11 @@
-import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Dashboard from "../Dashboard/Dashboard";
 import AllDataBackup from "../Home/AllDataBackup";
-import BookArchiveForm from "../Home/BookArchiveForm";
+import RestoreBookScreen from "../Home/RestoreBookScreen";
 import CompanyBooks from "../Home/CompanyBooks";
 import CreateBookScreen from "../Home/CreateBookScreen";
 import CurrentBookBackup from "../Home/CurrentBookBackup";
 import "./mainMenu2.css";
-
-const archiveTitles = {
-  restore: "Restore Current Backup",
-  "restore-create": "Restore Data by Creating Books",
-};
 
 const shortcuts = [
   { number: "01", label: "Appointment", color: "#35649d", route: "/op-appointments" },
@@ -24,28 +18,6 @@ const shortcuts = [
   { number: "08", label: "House-keeping", color: "#b9722a" },
   { number: "09", label: "Referrals", color: "#547795" },
 ];
-
-function BookDialog({ mode, onClose }) {
-  const archiveTitle = archiveTitles[mode];
-  const dialog = useRef(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
-  return (
-    <dialog ref={dialog} aria-label={archiveTitle}
-      className="mm2-book-dialog"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}>
-      {archiveTitle && <BookArchiveForm key={mode} mode={mode} onDismiss={onClose} />}
-    </dialog>
-  );
-}
 
 export default function MainMenu2({ onLogout }) {
   const navigate = useNavigate();
@@ -72,6 +44,8 @@ export default function MainMenu2({ onLogout }) {
   if (bookDialog === "create") return <CreateBookScreen onDismiss={closeScreen} />;
   if (bookDialog === "backup") return <CurrentBookBackup onDismiss={closeScreen} />;
   if (bookDialog === "backup-all") return <AllDataBackup onDismiss={closeScreen} />;
+  if (bookDialog === "restore") return <RestoreBookScreen key="current" onDismiss={closeScreen} />;
+  if (bookDialog === "restore-create") return <RestoreBookScreen key="create" creating onDismiss={closeScreen} />;
 
   return (
     <main className="mm2-screen">
@@ -101,9 +75,6 @@ export default function MainMenu2({ onLogout }) {
           <Dashboard onLogout={onLogout} hospitalImage="/Team2-enhanced-gray.png" />
         </section>
       </div>
-      {Object.hasOwn(archiveTitles, bookDialog) && (
-        <BookDialog mode={bookDialog} onClose={() => showBookDialog(null)} />
-      )}
     </main>
   );
 }

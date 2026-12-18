@@ -11,7 +11,7 @@ export function sessionName() {
   }
 }
 
-export default function FileManagementShell({ title, subtitle, headerAction, shellClassName = "", children }) {
+export default function FileManagementShell({ title, subtitle, headerAction, titleBarName, shellClassName = "", children }) {
   const page = useRef(null);
   const [error, setError] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(
@@ -47,7 +47,7 @@ export default function FileManagementShell({ title, subtitle, headerAction, she
   return (
     <main ref={page} className="fm-page">
       <div className="fm-title-strip">
-        <span>Trident Skiode{book ? ": " + book.company_name : ""}</span>
+        <span>Trident Skiode{(titleBarName ?? book?.company_name) ? ": " + (titleBarName ?? book.company_name) : ""}</span>
         <button
           type="button"
           onClick={toggleFullscreen}
