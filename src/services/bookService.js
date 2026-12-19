@@ -172,6 +172,19 @@ export const openBackupFolder = (path, scope, bookCode) =>
     ...(bookCode ? { book_code: bookCode } : {}),
   }).then(({ data }) => data);
 
+export async function downloadServerBackup(scope, bookCode, fileName) {
+  const { data } = await booksApi.get("/backup/download", {
+    params: { scope, ...(bookCode ? { book_code: bookCode } : {}) },
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const copyBackupFile = (path, scope, bookCode) =>
   booksApi.post("/backup/copy-file", {
     path,

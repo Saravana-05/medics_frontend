@@ -4,6 +4,7 @@ import {
   backupAllData,
   backupCurrentYearBook,
   copyBackupFile,
+  downloadServerBackup,
   getBackupDrives,
   getBackupHistory,
   getBackupStatus,
@@ -31,6 +32,7 @@ function statusClassName(statusText) {
 }
 
 function formatDriveOption(item) {
+  if (item.letter === "SERVER") return "Server Storage";
   const parts = [`${item.letter}:`];
   if (item.label) parts.push(item.label);
   if (item.is_removable) parts.push("(USB)");
@@ -64,19 +66,24 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   const dataTabRef = useRef(null);
 
   const sourceDrive = status?.source_drive || drivesInfo.source_drive || "";
+  const serverMode = sourceDrive === "SERVER";
   const folderName = isAllData
     ? (sourceDrive ? `AllBack${sourceDrive}` : "")
     : (code && sourceDrive ? `${code}${sourceDrive}` : "");
   const fileName = isAllData
     ? (sourceDrive ? `All${sourceDrive}.zip` : "")
     : (folderName ? `${folderName}.zip` : "");
-  const directory = drive && folderName
+  const serverRoot = drivesInfo.drives.find(item => item.letter === "SERVER")?.root;
+  const serverSeparator = serverRoot?.includes("\\") ? "\\" : "/";
+  const directory = serverMode && serverRoot && folderName
+    ? serverRoot.replace(/[\\/]+$/, "") + serverSeparator + folderName + serverSeparator
+    : drive && folderName
     ? `${drive}:\\Trident\\Skiode\\Backup\\E-medix\\${folderName}\\`
     : "";
   const fullZipPath = directory && fileName ? `${directory}${fileName}` : "";
-  const normalizedZipKey = fullZipPath.toLowerCase();
+  const normalizedZipKey = fullZipPath.replace(/\\/g, "/").toLowerCase();
   const copyEnabled = !busy && !checking && !copyingFile && Boolean(normalizedZipKey) && createdPaths.has(normalizedZipKey);
-  const copyHint = copyEnabled ? COPY_ENABLED : COPY_DISABLED;
+  const copyHint = serverMode ? "Download ZIP" : copyEnabled ? COPY_ENABLED : COPY_DISABLED;
 
   const addMessage = useCallback((message, kind = "info") => {
     setLogs(items => [...items, { message, kind }]);
@@ -197,7 +204,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         const unavailableKeys = new Set(
           nextRecords
             .filter(item => item.status === "Unavailable")
-            .map(item => `${item.destination_path.replace(/[\\/]+$/, "")}\\${item.file_name}`.toLowerCase()),
+            .map(item => `${item.destination_path.replace(/[\\/]+$/, "")}\\${item.file_name}`.replace(/\\/g, "/").toLowerCase()),
         );
         const next = new Set([...prev].filter(key => !unavailableKeys.has(key)));
         return next.size === prev.size ? prev : next;
@@ -216,6 +223,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     setOpeningFolder(true);
     try {
       await openBackupFolder(directory, scope, code);
+      if (serverMode) { addMessage("Server folder: " + directory, "info"); return; }
       addMessage(`Opened backup folder: ${directory}`, "info");
     } catch (failure) {
       addMessage(failure.message, "error");
@@ -228,6 +236,11 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     if (!copyEnabled || !fullZipPath) return;
     setCopyingFile(true);
     try {
+      if (serverMode) {
+        await downloadServerBackup(scope, code, fileName);
+        addMessage("Downloaded " + fileName, "success");
+        return;
+      }
       await copyBackupFile(fullZipPath, scope, code);
       setCopiedPath(normalizedZipKey);
       addMessage(`Copied ${fileName} to Windows clipboard. Paste directly into Explorer, WhatsApp, or Email.`, "success");
@@ -249,7 +262,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         ? await backupAllData(drive, user)
         : await backupCurrentYearBook(code, drive, user);
 
-      const savedPath = `${result.destination_path.replace(/[\\/]+$/, "")}\\${result.file_name}`.toLowerCase();
+      const savedPath = result.backup_zip_path.replace(/\\/g, "/").toLowerCase();
       setCreatedPaths(prev => {
         const next = new Set(prev);
         next.add(savedPath);
@@ -378,7 +391,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
 
             <section className="fm-backup-setup-block fm-drive-block">
               <div className="fm-backup-field">
-                <label htmlFor="driveSelect">Select the Drive</label>
+                <label htmlFor="driveSelect">{serverMode ? "Storage" : "Select the Drive"}</label>
                 <select
                   id="driveSelect"
                   aria-label="Select the Drive"
@@ -506,7 +519,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                     ) : (
                       records.map((row, index) => {
                         const formattedDate = formatDateTime(row.backup_datetime || row.date_time);
-                        const driveCol = row.drive ? `${row.drive}:` : "";
+                        const driveCol = row.drive === "SERVER" ? "Server" : row.drive ? row.drive + ":" : "";
                         return (
                           <tr key={row.id} title={`${row.destination_path} · ${row.file_name}`}>
                             <td title={String(index + 1)}>{index + 1}</td>
