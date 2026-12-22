@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Folder, RotateCw } from "lucide-react";
+import { Check, Copy, Folder, RotateCw, X } from "lucide-react";
 import {
   backupAllData,
   backupCurrentYearBook,
@@ -315,7 +315,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         : "Business Data and Financial Year Splits")
     : (active ? `${active.company_name} (${active.financial_year})` : "Open a book first.");
 
-  const headerAction = isAllData ? (
+  const headerAction = <div className="fm-inline">{isAllData ? (
     <div className="fm-backup-tabs" role="tablist" aria-label="Backup views">
       <button
         ref={processTabRef}
@@ -346,7 +346,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         Data List ({dataList ? dataList.length : 0})
       </button>
     </div>
-  ) : null;
+  ) : null}<button type="button" id="closeButton" className="fm-icon-btn" disabled={busy} onClick={onDismiss} title="Close" aria-label="Close"><X size={17} /></button></div>;
 
   const isCopyChecked = copiedPath === normalizedZipKey && copyEnabled;
 
@@ -600,15 +600,6 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         )}
 
         <footer className="fm-backup-footer">
-          <button
-            type="button"
-            id="closeButton"
-            className="fm-btn secondary"
-            disabled={busy}
-            onClick={onDismiss}
-          >
-            Close
-          </button>
           <button
             type="submit"
             id="backupButton"

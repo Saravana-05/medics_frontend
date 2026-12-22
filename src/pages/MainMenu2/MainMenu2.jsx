@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Dashboard from "../Dashboard/Dashboard";
 import AllDataBackup from "../Home/AllDataBackup";
+import DayClosureScreen from "../Home/DayClosureScreen";
 import RestoreBookScreen from "../Home/RestoreBookScreen";
 import CompanyBooks from "../Home/CompanyBooks";
 import CreateBookScreen from "../Home/CreateBookScreen";
@@ -44,6 +45,7 @@ export default function MainMenu2({ onLogout }) {
   if (bookDialog === "create") return <CreateBookScreen onDismiss={closeScreen} />;
   if (bookDialog === "backup") return <CurrentBookBackup onDismiss={closeScreen} />;
   if (bookDialog === "backup-all") return <AllDataBackup onDismiss={closeScreen} />;
+  if (bookDialog === "day-closure") return <DayClosureScreen onDismiss={closeScreen} />;
   if (bookDialog === "restore") return <RestoreBookScreen key="current" onDismiss={closeScreen} />;
   if (bookDialog === "restore-create") return <RestoreBookScreen key="create" creating onDismiss={closeScreen} />;
 

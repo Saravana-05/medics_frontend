@@ -65,6 +65,8 @@
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .restore-table th { position:sticky; top:0; background:#e3e9e8; z-index:1; font-weight:700; }
+.restore-create .restore-table th:nth-child(4) { text-overflow:clip; }
+.restore-create .restore-table :is(th,td):first-child { text-align:center; padding-inline:3px; }
 .restore-list tbody tr:nth-child(even) { background:#f0f4f3; }
 .restore-list tbody tr.cursor { background:#dcebf8; }
 .restore-list tr.cursor td:first-child { box-shadow:inset 3px 0 #326c9d; }
@@ -140,3 +142,19 @@
 @media(max-width:400px) {
   .restore-gate,.restore-details { grid-template-columns:minmax(0,1fr); }
 }
+
+.restore-shell .fm-heading { padding-right:54px; }
+.restore-shell .close-icon.fm-button.primary,
+.restore-shell #check,
+.restore-shell .restore-lower h2 .fm-button.primary,
+.restore-shell .restore-list-actions .fm-button.primary {
+  width:33px; height:33px; min-height:33px; padding:0;
+  display:inline-grid; place-items:center; border-radius:0;
+  background:linear-gradient(#60b2e8,#3389c4,#226ca4); border:1px solid #226ca4;
+  color:white; box-shadow:inset 1px 1px 1px #ffffff80,inset -1px -1px 1px #0003;
+}
+.restore-shell #browse,.restore-shell .restore-list-actions .fm-button.primary[aria-label="Browse"] {
+  background:linear-gradient(#b6d887,#91bb50,#6d9b32); border-color:#6d9b32;
+  box-shadow:inset 1px 1px 1px #ffffff80,inset -1px -1px 1px #0003;
+}
+.restore-shell .fm-footer #restore { margin-left:auto; }

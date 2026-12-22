@@ -7,7 +7,7 @@ const desktopApi = value => (value ?? "").replace(/^http:\/\/(?:localhost|127\.0
 
 export const API_BASE_URL = import.meta.env.MODE === "desktop"
   ? desktopApi(configuredApi)
-  : configuredApi || "https://apimedix.skiode.com";
+  : configuredApi || "http://127.0.0.1:8000";
 export const BOOKS_API_BASE_URL = import.meta.env.MODE === "desktop"
   ? desktopApi(configuredBooks || configuredApi)
   : configuredBooks || API_BASE_URL;
