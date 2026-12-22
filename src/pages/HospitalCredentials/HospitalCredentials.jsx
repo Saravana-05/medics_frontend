@@ -41,9 +41,9 @@ export default function HospitalCredentials() {
           aria-label="Cancel and return to Main Menu"
           onClick={() => navigate("/main-menu-2")}
         >
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor"
-            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 6L22 22M22 6L6 22" />
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6L18 18M18 6L6 18" />
           </svg>
         </button>
       }
