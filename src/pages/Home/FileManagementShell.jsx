@@ -11,7 +11,7 @@ export function sessionName() {
   }
 }
 
-export default function FileManagementShell({ title, subtitle, headerAction, titleBarName, shellClassName = "", children }) {
+export default function FileManagementShell({ title, subtitle, isolatedWorkspace = false, workspaceOnly = false, onMainMenu, headerAction, titleBarName, shellClassName = "", children }) {
   const page = useRef(null);
   const [error, setError] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(
@@ -45,7 +45,7 @@ export default function FileManagementShell({ title, subtitle, headerAction, tit
     }
   }
   return (
-    <main ref={page} className="fm-page">
+    <main ref={page} className={isolatedWorkspace ? "h-dvh flex flex-col" : "fm-page"}>
       <div className="fm-title-strip">
         <span>Trident Skiode{(titleBarName ?? book?.company_name) ? ": " + (titleBarName ?? book.company_name) : ""}</span>
         <button
@@ -58,7 +58,19 @@ export default function FileManagementShell({ title, subtitle, headerAction, tit
           ⛶
         </button>
       </div>
-      <div className="fm-brand"><strong>E-Medic</strong><span>... <em>for</em> Doctor's Desk</span></div>
+      <div className="fm-brand">{onMainMenu ? (
+        <button type="button" className="fm-menu-link" onClick={onMainMenu} title="Main Menu" aria-label="Main Menu">
+          <strong>E-Medic</strong>
+        </button>
+      ) : <strong>E-Medic</strong>}<span>... <em>for</em> Doctor's Desk</span>
+        {workspaceOnly && headerAction}
+      </div>
+      {workspaceOnly ? (
+        <>
+          {error && <p className="fm-error" role="alert">{error}</p>}
+          {children}
+        </>
+      ) : (
       <div className="fm-workspace"><div className="fm-surface">
         <section className={shellClassName ? `fm-shell ${shellClassName}` : "fm-shell"}>
           <header className="fm-heading">
@@ -69,6 +81,7 @@ export default function FileManagementShell({ title, subtitle, headerAction, tit
           {children}
         </section>
       </div></div>
+      )}
     </main>
   );
 }

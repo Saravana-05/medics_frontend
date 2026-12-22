@@ -1,5 +1,7 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
+import FileManagementShell from "./Home/FileManagementShell";
+import { useNavigate } from "react-router-dom";
 import AppBar from "../components/AppBar/AppBar";
 import PatientInfoBar from "./OPDeskScreen/PatientInfoBarSection/PatientInfoBar";
 import LeftSidebar from "./OPDeskScreen/LeftSidebar";
@@ -65,6 +67,7 @@ function ColumnFilterButton({ columns, visible, onToggle, color }) {
 }
 
 export default function OPDeskScreen({ user, onLogout }) {
+  const navigate = useNavigate();
   const [patients, setPatients] = useState([]);
   const [lookupData, setLookupData] = useState([]);
   const [failure, setFailure] = useState("");
@@ -371,19 +374,10 @@ export default function OPDeskScreen({ user, onLogout }) {
   }, [activeTab, activeConfig?.sidePanel, isTabletView, selectedPatient, isRightPanelExpanded]);
 
   return (
-    <div className="doctor-desk h-screen flex flex-col overflow-hidden" style={{ background: "var(--color-surface-alt)", fontFamily: "var(--font-body)" }}>
+    <FileManagementShell workspaceOnly isolatedWorkspace onMainMenu={() => navigate("/main-menu-2")}
+      headerAction={<AppBar actionsOnly user={user} onLogout={onLogout} savedMessage={saveMessage} />}>
+    <div className="doctor-desk flex-1 min-h-0 flex flex-col overflow-hidden" style={{ background: "var(--color-surface-alt)", fontFamily: "var(--font-body)" }}>
 
-      {/* ── Fixed App Bar ── */}
-      <div className="flex-shrink-0">
-        <AppBar
-          user={user}
-          onLogout={onLogout}
-          savedMessage={saveMessage}
-          onOPListClick={selectPatient}
-          patients={patients}
-          screenType="opdesk"
-        />
-      </div>
 
       {failure && <p role="alert" className="px-3 py-2 text-red-800">{failure}</p>}
       <div className="flex flex-wrap gap-2 px-3 py-1">
@@ -611,5 +605,6 @@ export default function OPDeskScreen({ user, onLogout }) {
         </>
       </div>
     </div>
+    </FileManagementShell>
   );
 }

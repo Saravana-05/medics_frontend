@@ -1,5 +1,5 @@
 // routes/Router.jsx
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import CreateHospital from "../pages/Home/CreateHospital";
 import CompanyBooks from "../pages/Home/CompanyBooks";
@@ -10,6 +10,7 @@ import OPAppointmentsScreen from "../pages/OPAppointmentsScreen/OPAppointmentsSc
 import MainMenu2 from "../pages/MainMenu2/MainMenu2";
 import DropdownList from "../pages/DropdownList";
 import Staff from "../components/PlatformDesk/Staff";
+import FileManagementShell from "../pages/Home/FileManagementShell";
 import HospitalCredentials from "../pages/HospitalCredentials/HospitalCredentials";
 
 // Protected Route Component
@@ -34,6 +35,17 @@ const ROUTES = {
   PERSONNEL: "/personnel",
   BUSINESS_CREDENTIALS: "/business-credentials",
 };
+
+function PersonnelPage({ user }) {
+  const navigate = useNavigate();
+  return (
+    <FileManagementShell workspaceOnly onMainMenu={() => navigate(ROUTES.MAIN_MENU_2)}>
+      <div className="min-h-0 flex-1 bg-slate-100">
+        <Staff hospitalId={user?.hospital_id ?? user?.clinic_id} />
+      </div>
+    </FileManagementShell>
+  );
+}
 
 export default function AppRouter({ user, onLogin, onLogout }) {
   return (
@@ -62,16 +74,7 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           path={ROUTES.PERSONNEL}
           element={
             <ProtectedRoute user={user} requiredRole="doctor">
-              <main className="flex h-dvh min-w-0 flex-col bg-slate-100">
-                <header className="bg-slate-900 px-3 py-2 text-sm text-white">
-                  <Link to={ROUTES.MAIN_MENU_2} className="font-semibold hover:underline">
-                    ← Main Menu
-                  </Link>
-                </header>
-                <div className="min-h-0 flex-1">
-                  <Staff hospitalId={user?.hospital_id ?? user?.clinic_id} />
-                </div>
-              </main>
+              <PersonnelPage user={user} />
             </ProtectedRoute>
           }
         />
