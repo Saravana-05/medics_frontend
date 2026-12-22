@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import UserMenuDropdown from "./UserMenuDropdown";
 
-export default function AppBar({ user, onLogout, savedMessage }) {
+export default function AppBar({ user, onLogout, savedMessage, actionsOnly = false }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showSavedToast, setShowSavedToast] = useState(false);
@@ -56,13 +56,13 @@ export default function AppBar({ user, onLogout, savedMessage }) {
 
   return (
     <>
-      <div className="flex-shrink-0 mb-1" style={{ background: "linear-gradient(135deg, var(--color-sidebar-bg) 0%, #0a4a6e 100%)" }}>
-        <div className="px-4 py-2 flex items-center justify-between">
+      <div className={actionsOnly ? "ml-auto" : "flex-shrink-0 mb-1"} style={actionsOnly ? undefined : { background: "linear-gradient(135deg, var(--color-sidebar-bg) 0%, #0a4a6e 100%)" }}>
+        <div className={actionsOnly ? "" : "px-4 py-2 flex items-center justify-between"}>
 
           {/* ── Left: Brand / Logo ────────────────────────────────────── */}
-          <div className="flex items-center gap-2">
+          {!actionsOnly && <div className="flex items-center gap-2">
             <span style={{  letterSpacing: "0.5px" }} className="text-xl font-medium text-white">Trident Skiode - E Medic</span>
-          </div>
+          </div>}
 
           {/* ── Right: Actions ──────────────────────────────────────────── */}
           <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export default function AppBar({ user, onLogout, savedMessage }) {
             </div>
 
             {/* Fullscreen toggle */}
-            <button
+            {!actionsOnly && <button
               onClick={toggleFullscreen}
               className="p-1.5 rounded-lg transition-all hover:bg-white/10"
               title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
@@ -105,7 +105,7 @@ export default function AppBar({ user, onLogout, savedMessage }) {
                 ? <Minimize2 size={16} style={{ color: "white" }} />
                 : <Maximize2 size={16} style={{ color: "white" }} />
               }
-            </button>
+            </button>}
           </div>
         </div>
       </div>

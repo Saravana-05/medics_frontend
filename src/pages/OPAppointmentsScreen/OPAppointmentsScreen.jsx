@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, GripVertical, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2, UserRound, X } from "lucide-react";
+import FileManagementShell from "../Home/FileManagementShell";
+import { Check, GripVertical, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2, UserRound, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import appointmentMock from "../../data/opAppointmentMock.json";
 import "./OPAppointmentsScreen.css";
@@ -1907,15 +1908,11 @@ export default function OPAppointmentsScreen() {
   }, [activeTab]);
 
   return (
-    <main className="op-appointments-screen opa-shared-shell opa-appointment-reference">
+    <FileManagementShell workspaceOnly isolatedWorkspace onMainMenu={() => navigate("/main-menu-2")}>
+    <div style={{ flex: 1, minHeight: 0, height: "auto" }} className="op-appointments-screen opa-shared-shell opa-appointment-reference">
       <style>{styles}</style>
       <style>{appointmentFlowStyles}</style>
       <style>{preliminaryFlowStyles}</style>
-      <header className="opa-shared-header">
-        <button type="button" onClick={() => navigate("/main-menu-2")}><ArrowLeft size={16} /> Main Menu</button>
-        <h1>Trident Skiode - E Medic</h1>
-        <span>Duty Staff: <strong>{booking.staff}</strong></span>
-      </header>
       <div className="opa-window">
         <nav className="opa-tabs" aria-label="Appointment sections">
           {TABS.map((tab, index) => (
@@ -1977,7 +1974,8 @@ export default function OPAppointmentsScreen() {
           </section>
         </div>
       )}
-    </main>
+    </div>
+    </FileManagementShell>
   );
 }
 
