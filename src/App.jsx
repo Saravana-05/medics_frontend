@@ -1,5 +1,6 @@
 // App.jsx
 import { useState } from "react";
+import { resetActiveBook } from "./services/bookService";
 import AppRouter from "./routes/Router";
 
 export default function App() {
@@ -15,6 +16,9 @@ export default function App() {
   });
 
   const handleLogin = (u, rememberMe = false) => {
+    resetActiveBook();
+    localStorage.removeItem("medix_user");
+    sessionStorage.removeItem("medix_user");
     setUser(u);
     if (rememberMe) {
       localStorage.setItem("medix_user", JSON.stringify(u));
@@ -25,6 +29,7 @@ export default function App() {
 
   const handleLogout = () => {
     setUser(null);
+    resetActiveBook();
     localStorage.removeItem("medix_user");
     sessionStorage.removeItem("medix_user");
   };

@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { getBooks, getLastOpenedBook, openBook } from "../../services/bookService";
 import FileManagementShell, { sessionName } from "./FileManagementShell";
 
-export default function CompanyBooks({ onDismiss } = {}) {
+export default function CompanyBooks({ onDismiss, destination } = {}) {
   const navigate = useNavigate();
-  const dismiss = onDismiss ?? (() => navigate("/main-menu-2"));
+  const dismiss = onDismiss ?? (() => navigate("/welcome", { replace: true }));
   const [records, setRecords] = useState([]);
   const [company, setCompany] = useState("");
   const [code, setCode] = useState("");
@@ -21,13 +21,16 @@ export default function CompanyBooks({ onDismiss } = {}) {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([getBooks(controller.signal), getLastOpenedBook(controller.signal)]).then(([rows, last]) => {
+    const previous = getLastOpenedBook(controller.signal).catch(() => null);
+    getBooks(controller.signal).then(async rows => {
       if (controller.signal.aborted) return;
-      const book = rows.find(row => row.book_code === last.book_code);
-      const name = book?.company_name ?? rows.map(row => row.company_name).sort((a, b) => a.localeCompare(b))[0] ?? "";
       setRecords(rows);
-      setCompany(name);
-      setCode(book?.book_code ?? periodsFor(rows, name)[0]?.book_code ?? "");
+      const last = await previous;
+      if (controller.signal.aborted) return;
+      const book = rows.find(row => row.book_code === last?.book_code);
+      const name = book?.company_name ?? rows.map(row => row.company_name).sort((a, b) => a.localeCompare(b))[0] ?? "";
+      setCompany(current => current || name);
+      setCode(current => current || book?.book_code || periodsFor(rows, name)[0]?.book_code || "");
     }).catch(failure => {
       if (!controller.signal.aborted) setError(failure.message);
     }).finally(() => {
@@ -43,7 +46,8 @@ export default function CompanyBooks({ onDismiss } = {}) {
     setError("");
     try {
       await openBook(code);
-      dismiss();
+      if (destination) navigate(destination, { replace: true });
+      else dismiss();
     } catch (failure) {
       setError(failure.message);
       setBusy(false);
@@ -63,7 +67,7 @@ export default function CompanyBooks({ onDismiss } = {}) {
           </section>
           <section className="fm-block"><h2>Financial Period <span className="fm-count">{filtered.includes(company) ? periods.length : 0} periods</span></h2>
             <div className="fm-selection">{filtered.includes(company) && periods.map(book => <button key={book.book_code} type="button"
-              aria-pressed={book.book_code === code} onClick={() => setCode(book.book_code)}>{book.financial_year}{periods.filter(item => item.financial_year === book.financial_year).length > 1 ? " · " + book.book_code : ""}</button>)}</div>
+              aria-pressed={book.book_code === code} onClick={() => setCode(book.book_code)}>{book.financial_year} · {book.book_code}</button>)}</div>
           </section>
         </div>
         <fieldset className="fm-block fm-summary"><legend>Selected Book-Period</legend>{selected ? selected.company_name + " (" + selected.financial_year + ")" : "Select a book"}</fieldset>

@@ -4,6 +4,9 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import StethoscopeHandDrawn from "../../assets/stethoscope_HandDrawn.png";
 
 export default function LoginUI({
+  clientId,
+  setClientId,
+  desktop,
   username,
   setUsername,
   password,
@@ -321,6 +324,23 @@ export default function LoginUI({
 
           <form className="medix-login-form" onSubmit={handleSubmit}>
             <h1 className="medix-login-title">Sign in to Open Application</h1>
+
+            <div className="medix-field">
+              <label htmlFor="login-client">Client ID</label>
+              <div className="medix-input-wrap">
+                <input
+                  id="login-client"
+                  type="text"
+                  autoComplete="off"
+                  required
+                  maxLength={64}
+                  value={clientId}
+                  disabled={desktop}
+                  onChange={(event) => setClientId(event.target.value)}
+                  placeholder="Enter Client ID"
+                />
+              </div>
+            </div>
 
             <div className="medix-field">
               <label htmlFor="login-email">Email</label>

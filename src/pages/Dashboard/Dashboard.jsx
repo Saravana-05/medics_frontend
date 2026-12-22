@@ -32,7 +32,7 @@ const SWAP_COLORS = [
   { background: "linear-gradient(135deg,#16a7ab,#008d91)", text: "#fff" },
 ];
 
-function QuickActionTiles({ onAction }) {
+function QuickActionTiles({ onAction, welcome }) {
   // Advancing the slider shifts every square's color by one step through
   // SWAP_COLORS — the grid layout and tile positions never change, only
   // which of the 4 existing colors each square currently shows.
@@ -41,7 +41,7 @@ function QuickActionTiles({ onAction }) {
   return (
     <div className="em-quick-actions-carousel">
       <div className="em-quick-actions" aria-label="Dashboard quick actions">
-        {quickActions.map(action => {
+        {quickActions.filter(action => !welcome || action.id !== "main-menu-2").map(action => {
           const colorStyle = action.colorSlot === undefined
             ? {}
             : (() => {
@@ -82,7 +82,7 @@ function QuickActionTiles({ onAction }) {
   );
 }
 
-export default function Dashboard({ onLogout, hospitalImage = "/hospital-team.png" }) {
+export default function Dashboard({ onLogout, welcome = false, hospitalImage = "/hospital-team.png" }) {
   const navigate = useNavigate();
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
 
@@ -95,6 +95,7 @@ export default function Dashboard({ onLogout, hospitalImage = "/hospital-team.pn
   }, []);
 
   const handleQuickAction = action => {
+    if (welcome) return navigate("/company-books");
     if (action.route) {
       navigate(action.route);
       return;
@@ -129,7 +130,7 @@ export default function Dashboard({ onLogout, hospitalImage = "/hospital-team.pn
         </button>
       </header>
 
-      <DesktopMenuBar onLogout={onLogout} />
+      <DesktopMenuBar welcome={welcome} onLogout={onLogout} />
 
       <section className="em-workspace" aria-label="E-Medics main menu workspace">
         <span className="em-border-frame" aria-hidden="true" />
@@ -138,7 +139,7 @@ export default function Dashboard({ onLogout, hospitalImage = "/hospital-team.pn
         <img className="em-hospital-illustration" src={hospitalImage} alt="Hospital and medical team" />
         <EMedicBrandMark />
         <DoctorDeskTagline />
-        <QuickActionTiles onAction={handleQuickAction} />
+        <QuickActionTiles welcome={welcome} onAction={handleQuickAction} />
       </section>
     </main>
   );

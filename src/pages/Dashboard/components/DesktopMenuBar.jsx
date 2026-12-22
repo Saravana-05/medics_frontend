@@ -22,13 +22,14 @@ function MenuItems({ items, onSelect, submenu = false }) {
   );
 }
 
-export default function DesktopMenuBar({ onLogout }) {
+export default function DesktopMenuBar({ onLogout, welcome }) {
   const [openMenu, setOpenMenu] = useState(null);
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const [activeBook, setActiveBook] = useState(readActiveBook);
+  const [activeBook, setActiveBook] = useState(() => welcome ? null : readActiveBook());
 
   useEffect(() => {
+    if (welcome) return;
     const controller = new AbortController();
     const syncBook = () => setActiveBook(readActiveBook());
     window.addEventListener(ACTIVE_BOOK_EVENT, syncBook);
@@ -39,7 +40,7 @@ export default function DesktopMenuBar({ onLogout }) {
       window.removeEventListener(ACTIVE_BOOK_EVENT, syncBook);
       window.removeEventListener("storage", syncBook);
     };
-  }, []);
+  }, [welcome]);
 
   useEffect(() => {
     const closeOnOutsideClick = event => {
@@ -57,7 +58,7 @@ export default function DesktopMenuBar({ onLogout }) {
   const handleSelect = async action => {
     setOpenMenu(null);
     if (action === "create-book") navigate("/main-menu-2?books=create");
-    if (action === "open-books") navigate("/main-menu-2?books=open");
+    if (action === "open-books") navigate(welcome ? "/company-books" : "/main-menu-2?books=open");
     if (["backup", "backup-all", "restore", "restore-create"].includes(action)) {
       navigate("/main-menu-2?books=" + action);
     }
@@ -97,8 +98,13 @@ export default function DesktopMenuBar({ onLogout }) {
       {visibleMenus.map(menu => (
         <div key={menu.label} className={`em-menu ${openMenu === menu.label ? "is-open" : ""}`}>
           <button type="button" className="em-menu-trigger" aria-haspopup="menu" aria-expanded={openMenu === menu.label}
-            onClick={() => setOpenMenu(current => current === menu.label ? null : menu.label)}
-            onMouseEnter={() => openMenu && setOpenMenu(menu.label)}>
+            onClick={() => welcome && menu.label === "Open"
+              ? navigate("/company-books")
+              : setOpenMenu(current => current === menu.label ? null : menu.label)}
+            onKeyDown={event => {
+              if (event.key === "ArrowDown") setOpenMenu(menu.label);
+            }}
+            onMouseEnter={() => (openMenu || (welcome && menu.label === "Open")) && setOpenMenu(menu.label)}>
             {menu.label}
           </button>
           {openMenu === menu.label && <MenuItems items={menu.items.filter(item => activeBook || !item.requiresBook)} onSelect={handleSelect} />}
