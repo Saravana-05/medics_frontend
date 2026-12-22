@@ -1,10 +1,12 @@
 // src/components/PlatformDesk/Navbar.jsx
+import { readActiveBook } from "../../services/bookService";
 import { useState } from "react";
 import { Menu, X, Bell, User, LogOut, Settings, HelpCircle } from "lucide-react";
 
 export default function Navbar({ user, onLogout, toggleSidebar, isSidebarOpen }) {
   const [showUserMenu, setShowUserMenu] = useState(false);
 
+  const book = readActiveBook();
   return (
     <nav className="flex-shrink-0" style={{ background: "linear-gradient(135deg, var(--color-sidebar-bg) 0%, #0a4a6e 100%)" }}>
       <div className="px-4 py-2 flex items-center justify-between">
@@ -41,6 +43,7 @@ export default function Navbar({ user, onLogout, toggleSidebar, isSidebarOpen })
 
         {/* Right Section - Actions */}
         <div className="flex items-center gap-2">
+          {book && <span className="text-sm text-white">{book.company_name} ({book.financial_year})</span>}
           {/* Notification Bell */}
           <button className="p-1.5 rounded-lg transition-all hover:bg-white/10 relative">
             <Bell size={16} style={{ color: "white" }} />

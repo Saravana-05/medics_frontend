@@ -1,5 +1,7 @@
 // routes/Router.jsx
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useSyncExternalStore } from "react";
+import { ACTIVE_BOOK_EVENT, readActiveBook } from "../services/bookService";
 import LoginPage from "../pages/LoginPage";
 import CreateHospital from "../pages/Home/CreateHospital";
 import CompanyBooks from "../pages/Home/CompanyBooks";
@@ -13,15 +15,37 @@ import Staff from "../components/PlatformDesk/Staff";
 import FileManagementShell from "../pages/Home/FileManagementShell";
 import HospitalCredentials from "../pages/HospitalCredentials/HospitalCredentials";
 
-// Protected Route Component
-function ProtectedRoute({ children, user, requiredRole }) {
+function subscribeBook(listener) {
+  window.addEventListener(ACTIVE_BOOK_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(ACTIVE_BOOK_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+const hasBook = () => Boolean(readActiveBook()?.book_code);
+
+function ProtectedRoute({ children, user, requiredRole, requiresBook = true }) {
+  const opened = useSyncExternalStore(subscribeBook, hasBook);
   if (!user) {
     return <Navigate to="/" replace />;
   }
   if (requiredRole && user.role !== requiredRole) {
     return <Navigate to="/" replace />;
   }
+  if (requiresBook && !opened) return <Navigate to="/welcome" replace />;
   return children;
+}
+
+function MainMenuRoute({ user, onLogout }) {
+  const [params] = useSearchParams();
+  const setupDialog = ["create", "backup-all", "restore-create"].includes(params.get("books"));
+  return (
+    <ProtectedRoute user={user} requiredRole="doctor" requiresBook={!setupDialog}>
+      <MainMenu2 onLogout={onLogout} />
+    </ProtectedRoute>
+  );
 }
 
 const ROUTES = {
@@ -48,6 +72,7 @@ function PersonnelPage({ user }) {
 }
 
 export default function AppRouter({ user, onLogin, onLogout }) {
+  const destination = { doctor: ROUTES.MAIN_MENU_2, office: ROUTES.FRONT_DESK, platform: ROUTES.PLATFORM_DESK }[user?.role];
   return (
     <BrowserRouter basename="/">
       <Routes>
@@ -57,15 +82,14 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           element={<LoginPage onLogin={onLogin} />}
         />
 
-        {/* Main menu — where a doctor lands right after login; OP Desk and
-            everything else is reached from its top nav / shortcut rail. */}
+        <Route path="/welcome" element={
+          <ProtectedRoute user={user} requiresBook={false}>
+            <MainMenu2 welcome onLogout={onLogout} />
+          </ProtectedRoute>
+        } />
         <Route
           path={ROUTES.MAIN_MENU_2}
-          element={
-            <ProtectedRoute user={user} requiredRole="doctor">
-              <MainMenu2 onLogout={onLogout} />
-            </ProtectedRoute>
-          }
+          element={<MainMenuRoute user={user} onLogout={onLogout} />}
         />
 
         <Route path="/dropdowns" element={<DropdownList />} />
@@ -94,7 +118,11 @@ export default function AppRouter({ user, onLogin, onLogout }) {
           element={<CreateHospital />}
         />
 
-        <Route path="/company-books" element={<CompanyBooks />} />
+        <Route path="/company-books" element={
+          <ProtectedRoute user={user} requiresBook={false}>
+            <CompanyBooks destination={destination} />
+          </ProtectedRoute>
+        } />
 
         {/* OP Desk Route - Protected for doctors */}
         <Route

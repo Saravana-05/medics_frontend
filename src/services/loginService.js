@@ -2,40 +2,13 @@
 import axios from 'axios';
 import { API_BASE_URL, API_ENDPOINTS } from '../config/apiConfig';
 
-// Login user
-export const loginUser = async (email, password) => {
-  try {
-    // Create form data for URL encoded format
-    const formData = new URLSearchParams();
-    formData.append('email', email);
-    formData.append('password', password);
+const usersApi = axios.create({ baseURL: API_BASE_URL.replace(/\/+$/, ""), timeout: 10000 });
 
-    const response = await axios.post(
-      `${API_BASE_URL}${API_ENDPOINTS.LOGIN}`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'accept': 'application/json',
-        },
-      }
-    );
+export const loginSetup = async () => (await usersApi.get("/api/users/setup")).data;
 
-    return response.data;
-  } catch (error) {
-    console.error('Login error:', error);
-    if (error.response) {
-      throw {
-        status: error.response.status,
-        message: error.response.data?.detail || 'Login failed',
-        data: error.response.data,
-      };
-    }
-    throw {
-      status: 500,
-      message: 'Network error. Please try again.',
-    };
-  }
+export const loginUser = async (clientId, email, password) => {
+  const form = new URLSearchParams({ client_id: clientId, email, password });
+  return (await usersApi.post(API_ENDPOINTS.LOGIN, form)).data;
 };
 
 // Get user role by email (if you have a separate endpoint)

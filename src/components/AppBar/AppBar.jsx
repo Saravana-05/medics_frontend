@@ -1,3 +1,4 @@
+import { readActiveBook } from "../../services/bookService";
 import { useState, useEffect, useRef } from "react";
 import {
   Maximize2, Minimize2, ChevronDown, X
@@ -54,6 +55,7 @@ export default function AppBar({ user, onLogout, savedMessage, actionsOnly = fal
     setShowUserMenu(v => !v);
   };
 
+  const book = readActiveBook();
   return (
     <>
       <div className={actionsOnly ? "ml-auto" : "flex-shrink-0 mb-1"} style={actionsOnly ? undefined : { background: "linear-gradient(135deg, var(--color-sidebar-bg) 0%, #0a4a6e 100%)" }}>
@@ -67,6 +69,7 @@ export default function AppBar({ user, onLogout, savedMessage, actionsOnly = fal
           {/* ── Right: Actions ──────────────────────────────────────────── */}
           <div className="flex items-center gap-2">
             {/* ── Doctor Section ── */}
+            {book && <span className="text-sm text-white">{book.company_name} ({book.financial_year})</span>}
             <div ref={doctorSectionRef} className="relative">
               <div 
                 className="flex items-center gap-1 cursor-pointer"

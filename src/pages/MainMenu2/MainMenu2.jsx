@@ -20,10 +20,10 @@ const shortcuts = [
   { number: "09", label: "Referrals", color: "#547795" },
 ];
 
-export default function MainMenu2({ onLogout }) {
+export default function MainMenu2({ onLogout, welcome = false }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const bookDialog = searchParams.get("books");
+  const bookDialog = welcome ? null : searchParams.get("books");
 
   function showBookDialog(mode) {
     const next = new URLSearchParams(searchParams);
@@ -74,7 +74,7 @@ export default function MainMenu2({ onLogout }) {
           </nav>
         </aside>
         <section className="mm2-workspace" aria-label="Main Menu 2 workspace">
-          <Dashboard onLogout={onLogout} hospitalImage="/Team2-enhanced-gray.png" />
+          <Dashboard welcome={welcome} onLogout={onLogout} hospitalImage="/Team2-enhanced-gray.png" />
         </section>
       </div>
     </main>

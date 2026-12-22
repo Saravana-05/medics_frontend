@@ -1,44 +1,17 @@
 // src/pages/LoginPage.jsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { loginSetup, loginUser } from "../services/loginService";
 import LoginUI from "../components/Login/LoginUI";
 import { findHospitalByUsername } from "../services/hospitalRegistry";
-
-// Route paths — doctors land on Main Menu 2 first; OP Desk is reached from
-// there (top-right "OP Desk" button / shortcut rail).
-const ROUTES = {
-  DOCTOR: "/main-menu-2",
-  OFFICE: "/frontdesk",
-  PLATFORM: "/platformdesk",
-};
-
-// Hardcoded credentials for all users
-const HARDCODED_CREDENTIALS = {
-  "opdesk@gmail.com": {
-    password: "Password@123",
-    role: "doctor",
-    name: "Dr. Aravind Kumar",
-    roleName: "OP Desk"
-  },
-  "frontdesk@gmail.com": {
-    password: "Password@123",
-    role: "office",
-    name: "Priya Subramanian",
-    roleName: "Front Desk"
-  },
-  "platformdesk@gmail.com": {
-    password: "Password@123",
-    role: "platform",
-    name: "Platform Admin",
-    roleName: "Platform Desk"
-  }
-};
 
 // How long the animated success popup stays up before redirecting.
 const SUCCESS_POPUP_MS = 1400;
 
 export default function LoginPage({ onLogin }) {
   const navigate = useNavigate();
+  const [clientId, setClientId] = useState("");
+  const [desktop, setDesktop] = useState(import.meta.env.MODE === "desktop");
   // Pre-filled with the demo doctor login so the form works out of the box —
   // no separate quick-login tiles needed.
   const [username, setUsername] = useState("opdesk@gmail.com");
@@ -52,13 +25,26 @@ export default function LoginPage({ onLogin }) {
   const [focusPwd, setFocusPwd] = useState(false);
   const currentYear = new Date().getFullYear();
 
+  useEffect(() => {
+    let active = true;
+    loginSetup().then(setup => {
+      if (!active || (!setup.desktop && import.meta.env.MODE !== "desktop")) return;
+      setDesktop(true);
+      setClientId(setup.client_id || "");
+      if (!setup.client_id) setError("No Client ID configured for this desktop.");
+    }).catch(() => {
+      if (active && import.meta.env.MODE === "desktop") setError("Cannot load desktop Client ID.");
+    });
+    return () => { active = false; };
+  }, []);
+
   // Logs the user in immediately (so the rest of the app already has the
   // session) but delays navigation behind the animated success popup.
-  const completeLogin = (user, destination) => {
+  const completeLogin = user => {
     onLogin(user, rememberMe);
     setLoading(false);
     setShowSuccess(true);
-    setTimeout(() => navigate(destination), SUCCESS_POPUP_MS);
+    setTimeout(() => navigate("/welcome", { replace: true }), SUCCESS_POPUP_MS);
   };
 
   const handleSubmit = async (e) => {
@@ -66,43 +52,37 @@ export default function LoginPage({ onLogin }) {
     setError("");
     setLoading(true);
 
-    // Simulate API delay
-    setTimeout(() => {
-      const userCred = HARDCODED_CREDENTIALS[username];
-      // Hospitals created via "Create New Hospital" log in the same way as the
-      // built-in demo doctor account — their admin lands straight on OP Desk.
-      const hospital = !userCred ? findHospitalByUsername(username) : null;
+    const id = clientId.trim();
+    if (!id) {
+      setError("Client ID is required.");
+      setLoading(false);
+      return;
+    }
 
-      if (userCred && userCred.password === password) {
-        const user = {
-          id: `hardcoded-${Date.now()}`,
-          name: userCred.name,
-          email: username,
-          role: userCred.role,
-          roleName: userCred.roleName,
-          bearerToken: `hardcoded-token-${Date.now()}`,
-        };
-        const destination = { doctor: ROUTES.DOCTOR, office: ROUTES.OFFICE, platform: ROUTES.PLATFORM }[userCred.role];
-        completeLogin(user, destination);
-      } else if (hospital && hospital.password === password) {
-        const user = {
-          id: hospital.id,
-          name: hospital.adminName,
-          email: hospital.username,
-          role: "doctor",
-          roleName: hospital.hospitalName,
-          bearerToken: `hospital-token-${Date.now()}`,
-        };
-        completeLogin(user, ROUTES.DOCTOR);
-      } else {
-        setError("Invalid email or password. Please try again.");
-        setLoading(false);
-      }
-    }, 700);
+    // Existing browser-only registrations use their generated hospital ID.
+    const hospital = !desktop && /^HOSP-\d+$/i.test(id) && findHospitalByUsername(username);
+    if (hospital && hospital.id.toLowerCase() === id.toLowerCase() && hospital.password === password) {
+      completeLogin({
+        id: hospital.id, client_id: hospital.id, name: hospital.adminName,
+        email: hospital.username, role: "doctor", roleName: hospital.hospitalName,
+      });
+      return;
+    }
+
+    try {
+      const user = await loginUser(id, username.trim(), password);
+      completeLogin(user);
+    } catch (failure) {
+      setError(failure.response ? "Invalid Client ID, email or password." : "Cannot reach the login service.");
+      setLoading(false);
+    }
   };
 
   return (
     <LoginUI
+      clientId={clientId}
+      setClientId={setClientId}
+      desktop={desktop}
       username={username}
       setUsername={setUsername}
       password={password}

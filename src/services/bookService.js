@@ -140,7 +140,7 @@ export async function restoreAllBooks({ backupZipPath, tempToken }) {
   return data;
 }
 
-export const getLastOpenedBook = signal => booksApi.get("/last-opened", { signal }).then(({ data }) => data);
+export const getLastOpenedBook = signal => booksApi.get("/last-opened", { signal, timeout: 2000 }).then(({ data }) => data);
 export const validateBookPassword = password => booksApi.post("/validate-super-password", { password }).then(({ data }) => data);
 export const createConfiguredBook = settings => booksApi.post("/create", settings).then(({ data }) => data);
 
