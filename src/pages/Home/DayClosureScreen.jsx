@@ -64,6 +64,79 @@ export default function DayClosureScreen({ onDismiss }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  // START: DAY_CLOSURE_SETTINGS_REMOVABLE
+  const [settingsDraft, setSettingsDraft] = useState(null);
+  const [settingsError, setSettingsError] = useState("");
+  const settingsDialog = useRef(null);
+
+  async function openSettings() {
+    setBusy(true);
+    setSettingsError("");
+    try {
+      const live = await closureRequest(state.book_code, token);
+      setState(live);
+      setSettingsDraft({ ...live, current_date: displayDate(live.current_date) });
+      settingsDialog.current.showModal();
+    } catch (error) {
+      setMessage(error.message);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function closeSettings() {
+    settingsDialog.current.close();
+    setSettingsDraft(null);
+  }
+
+  function changeSetting(key, value) {
+    setSettingsError("");
+    setSettingsDraft(draft => ({
+      ...draft, [key]: value,
+      ...(key === "shifts_defined" ? { current_shift: Math.min(draft.current_shift, value) } : {}),
+    }));
+  }
+
+  async function applySettings(event) {
+    event.preventDefault();
+    const match = /^(\d{2})\/(\d{2})\/(20\d{2})$/.exec(settingsDraft.current_date);
+    const iso = match && match[3] + "-" + match[2] + "-" + match[1];
+    const parsed = iso && new Date(iso + "T00:00:00Z");
+    if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== iso) {
+      setSettingsError("Enter a valid date in DD/MM/YYYY format (2000–2099).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const fields = { book_code: state.book_code, current_date: iso,
+        shifts_defined: settingsDraft.shifts_defined, current_shift: settingsDraft.current_shift,
+        transacted: settingsDraft.transacted, free_dayclose: settingsDraft.free_dayclose };
+      const changed = Object.keys(fields).some(key => fields[key] !== state[key]);
+      const response = await fetch(BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/books/day-closure/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Book-Code": state.book_code, "X-Restore-Token": token },
+        body: JSON.stringify(fields),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Settings update failed.");
+      setState(result);
+      if (changed) {
+        setToken("");
+        setPassword("");
+        setPasswordStatus("");
+        setMessage("");
+        setFailed(false);
+      }
+      closeSettings();
+    } catch (error) {
+      setSettingsError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // END: DAY_CLOSURE_SETTINGS_REMOVABLE
+
   useEffect(() => {
     const controller = new AbortController();
     const code = readActiveBook()?.book_code;
@@ -135,7 +208,21 @@ export default function DayClosureScreen({ onDismiss }) {
 
   return <FileManagementShell title="Day Closure" shellClassName="day-closure-shell"
     subtitle={state ? state.company_name + " (" + displayYear(state.financial_year) + ")" : book ? book.company_name + " (" + displayYear(book.financial_year) + ")" : "Open a book first."}
-    headerAction={<button type="button" className="dc-tile dc-blue" disabled={busy} title="Close" aria-label="Close" onClick={onDismiss}><X size={18}/></button>}>
+    headerAction={
+      /* START: DAY_CLOSURE_SETTINGS_REMOVABLE */
+      <div className="header-controls">
+        <button type="button" className="dc-settings-gear" title="Settings" aria-label="Settings" disabled={!state || busy} onClick={openSettings}>
+          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 2h2l.6 2.5a8.2 8.2 0 0 1 1.8 1l2.5-.8 1.9 1.9-.8 2.5a8.2 8.2 0 0 1 1 1.8l2.3.6v2.6l-2.3.6a8.2 8.2 0 0 1-1 1.8l.8 2.5-1.9 1.9-2.5-.8a8.2 8.2 0 0 1-1.8 1L14 23h-2.6l-.6-2.4a8.2 8.2 0 0 1-1.8-1l-2.5.8-1.9-1.9.8-2.5a8.2 8.2 0 0 1-1-1.8L2 13.6V11l2.4-.6a8.2 8.2 0 0 1 1-1.8l-.8-2.5 1.9-1.9 2.5.8a8.2 8.2 0 0 1 1.8-1L11.4 2Z" transform="translate(-.6 -.5)" />
+            <circle cx="12" cy="12" r="3.7" />
+          </svg>
+        </button>
+        {/* END: DAY_CLOSURE_SETTINGS_REMOVABLE */}
+        <button type="button" className="dc-tile dc-blue" disabled={busy} title="Close" aria-label="Close" onClick={onDismiss}><X size={18}/></button>
+        {/* START: DAY_CLOSURE_SETTINGS_REMOVABLE */}
+      </div>
+      /* END: DAY_CLOSURE_SETTINGS_REMOVABLE */
+    }>
     <div className="fm-form">
       <div className="fm-body dc-body">
         {state && !state.free_dayclose && <form className="dc-box dc-password" onSubmit={validate}>
@@ -166,6 +253,36 @@ export default function DayClosureScreen({ onDismiss }) {
         <button id="next" type="button" className="fm-button primary" disabled={!unlocked || busy} onClick={() => operate("next")}>{nextLabel}</button>
       </footer>
     </div>
+    {/* START: DAY_CLOSURE_SETTINGS_REMOVABLE */}
+    <dialog ref={settingsDialog} className="dc-settings-dialog" aria-label="Settings" onCancel={event => { event.preventDefault(); if (!busy) closeSettings(); }}>
+      {settingsDraft && <form onSubmit={applySettings}>
+        <h2 className="block-head">Settings</h2>
+        <div className="dialog-fields">
+          <label>Shifts Defined<select value={settingsDraft.shifts_defined} onChange={event => changeSetting("shifts_defined", Number(event.target.value))}>
+            {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{pad(n)}</option>)}
+          </select></label>
+          <label>Current Date<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/YYYY" required value={settingsDraft.current_date} onChange={event => changeSetting("current_date", event.target.value)}/></label>
+          <label>Current Shift<select value={settingsDraft.current_shift} onChange={event => changeSetting("current_shift", Number(event.target.value))}>
+            {Array.from({ length: settingsDraft.shifts_defined }, (_, i) => i + 1).map(n => <option key={n} value={n}>{pad(n)}</option>)}
+          </select></label>
+          <label>Transacted<select value={String(settingsDraft.transacted)} onChange={event => changeSetting("transacted", event.target.value === "true")}>
+            <option value="false">No</option><option value="true">Yes</option>
+          </select></label>
+          <details className="extra-settings">
+            <summary>Additional test conditions</summary>
+            <div className="extra-fields"><label>Free_Dayclose<select value={String(settingsDraft.free_dayclose)} onChange={event => changeSetting("free_dayclose", event.target.value === "true")}>
+              <option value="false">No</option><option value="true">Yes</option>
+            </select></label></div>
+          </details>
+          {settingsError && <p className="dc-settings-error" role="alert">{settingsError}</p>}
+        </div>
+        <div className="actions dialog-actions">
+          <button type="button" className="fm-button" disabled={busy} onClick={closeSettings}>Cancel</button>
+          <button type="submit" className="fm-button primary" disabled={busy || !unlocked}>Apply</button>
+        </div>
+      </form>}
+    </dialog>
+    {/* END: DAY_CLOSURE_SETTINGS_REMOVABLE */}
   </FileManagementShell>;
 }
 
