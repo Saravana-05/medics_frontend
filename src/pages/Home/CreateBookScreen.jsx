@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createConfiguredBook, validateBookPassword } from "../../services/bookService";
+import { createConfiguredBook, getBooks, validateBookPassword } from "../../services/bookService";
 import { getAllUsers } from "../../services/userService";
 import FileManagementShell from "./FileManagementShell";
 
@@ -17,7 +17,9 @@ export default function CreateBookScreen({ onDismiss } = {}) {
   const navigate = useNavigate();
   const today = new Date();
   const current = iso(today.getFullYear(), today.getMonth() + 1, today.getDate());
-  const [first, setFirst] = useState(iso(today.getFullYear() - (today.getMonth() < 3 ? 1 : 0), 4, 1));
+  const currentPeriodStart = iso(today.getFullYear() - (today.getMonth() < 3 ? 1 : 0), 4, 1);
+  const [first, setFirst] = useState(currentPeriodStart);
+  const [hospitalNames, setHospitalNames] = useState([]);
   const [start, setStart] = useState(current);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -44,6 +46,20 @@ export default function CreateBookScreen({ onDismiss } = {}) {
       if (active) setUsers([...new Set(names)].sort((a, b) => a.localeCompare(b)));
     }).catch(() => { if (active) setUsers([]); });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getBooks(controller.signal).then(books => {
+      if (controller.signal.aborted) return;
+      const unique = new Map();
+      for (const book of books) {
+        const value = book.company_name?.trim();
+        if (value) unique.set(value.replace(/\s+/g, " ").toLowerCase(), value);
+      }
+      setHospitalNames([...unique.values()].sort((a, b) => a.localeCompare(b)));
+    }).catch(() => {});
+    return () => controller.abort();
   }, []);
 
   async function validate(event) {
@@ -102,9 +118,11 @@ export default function CreateBookScreen({ onDismiss } = {}) {
         <form id="create-book-form" onSubmit={submit}>
           <fieldset disabled={!valid || busy || Boolean(created)} className={"fm-create-fields" + (valid ? "" : " fm-content-locked")}>
             <section className="fm-block"><h2>Hospital &amp; Financial Period</h2>
-              <label>Hospital Name<input ref={name} name="company" maxLength={50} required /></label>
+              <label>Hospital Name<input ref={name} name="company" maxLength={50} required list="existing-hospital-names" autoComplete="off" />
+                <datalist id="existing-hospital-names">{hospitalNames.map(hospital => <option key={hospital} value={hospital} />)}</datalist>
+              </label>
               <div className="fm-three">
-                <label>From Date<input type="date" lang="en-GB" required value={first} onChange={event => {
+                <label>From Date<input type="date" lang="en-GB" required min={currentPeriodStart} value={first} onChange={event => {
                   const value = event.target.value;
                   const end = periodEnd(value);
                   setFirst(value);

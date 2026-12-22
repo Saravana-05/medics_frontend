@@ -180,6 +180,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   async function handleHistoryRefresh() {
     if (busy || checking || (!isAllData && !code)) return;
     setBusy(true);
+    setLogs([]);
     try {
       const [drivePayload, refreshed] = await Promise.all([
         getBackupDrives(screenSignal.current),
@@ -221,6 +222,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   async function handleOpenFolder() {
     if (!directory || busy || openingFolder) return;
     setOpeningFolder(true);
+    setLogs([]);
     try {
       await openBackupFolder(directory, scope, code);
       if (serverMode) { addMessage("Server folder: " + directory, "info"); return; }
@@ -235,6 +237,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   async function handleCopyFile() {
     if (!copyEnabled || !fullZipPath) return;
     setCopyingFile(true);
+    setLogs([]);
     try {
       if (serverMode) {
         await downloadServerBackup(scope, code, fileName);
@@ -256,7 +259,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     if (busy || checking || !status?.ready || !drive || (!isAllData && !code)) return;
     setBusy(true);
     setCopiedPath("");
-    addMessage("Backup in progress.", "info");
+    setLogs([{ message: "Backup in progress.", kind: "info" }]);
     try {
       const result = isAllData
         ? await backupAllData(drive, user)
@@ -293,6 +296,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   async function handleStatusRefresh() {
     if (checking || busy) return;
     setChecking(true);
+    setLogs([]);
     await loadDrivesAndStatus();
   }
 
@@ -401,6 +405,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                     const nextDrive = event.target.value;
                     setDrive(nextDrive);
                     setCopiedPath("");
+                    setLogs([]);
                     addMessage(`Drive ${nextDrive}: selected. Backup destination updated.`, "info");
                   }}
                 >
