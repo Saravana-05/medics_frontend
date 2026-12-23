@@ -77,7 +77,7 @@ export default function Clinic() {
   const columns = [
     { key: "clinic_code", label: "Clinic Code", align: "left", sortable: true },
     { key: "clinic_name", label: "Clinic Name", align: "left", sortable: true },
-    { key: "email", label: "Email", align: "left", sortable: true },
+    { key: "username", label: "Username", align: "left", sortable: true },
     { key: "mobile", label: "Mobile", align: "left", sortable: true },
     { key: "city", label: "City", align: "left", sortable: true },
     { key: "state", label: "State", align: "left", sortable: true },
@@ -146,7 +146,7 @@ export default function Clinic() {
           columns={columns}
           data={clinics}
           title="Clinics List"
-          searchPlaceholder="Search by name, code, email..."
+          searchPlaceholder="Search by name, code, username..."
           onView={handleView}
           onEdit={handleEdit}
           onDelete={handleDelete}

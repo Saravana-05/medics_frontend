@@ -67,7 +67,7 @@ export default function TopNav({ user, notificationCount = 0, onLogout }) {
               <div className="absolute right-0 top-full mt-2 w-48 rounded-lg shadow-xl border border-slate-100 bg-white z-50 py-1.5 animate-fade-in">
                 <div className="px-3.5 py-2 border-b border-slate-100 mb-1">
                   <div className="text-xs font-bold text-slate-800 truncate">{user?.name || "Dr. John Doe"}</div>
-                  <div className="text-[0.65rem] text-slate-400 truncate">{user?.email || "admin@medixhms.com"}</div>
+                  <div className="text-[0.65rem] text-slate-400 truncate">{user?.username || "admin"}</div>
                 </div>
                 <button className="w-full flex items-center gap-2 text-left px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
                   <UserRound size={14} /> My Profile

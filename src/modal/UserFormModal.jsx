@@ -5,7 +5,7 @@ import { X, Save, User } from "lucide-react";
 export default function UserFormModal({ user, onClose, onSave, isEdit = false }) {
   const [formData, setFormData] = useState({
     full_name: "",
-    email: "",
+    username: "",
     password: "",
     contact: ""
   });
@@ -15,7 +15,7 @@ export default function UserFormModal({ user, onClose, onSave, isEdit = false })
     if (user && isEdit) {
       setFormData({
         full_name: user.full_name || "",
-        email: user.email || "",
+        username: user.username || "",
         password: "",
         contact: user.contact || ""
       });
@@ -77,17 +77,17 @@ export default function UserFormModal({ user, onClose, onSave, isEdit = false })
 
             <div>
               <label className="text-[0.65rem] font-bold uppercase tracking-wide block mb-1" style={{ color: "var(--color-text-muted)" }}>
-                Email *
+                Username *
               </label>
               <input
-                type="email"
-                name="email"
-                value={formData.email}
+                type="text"
+                name="username"
+                value={formData.username}
                 onChange={handleChange}
                 required
                 className="w-full px-2 py-1.5 rounded text-sm outline-none"
                 style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
-                placeholder="Enter email address"
+                placeholder="Enter username"
               />
             </div>
 

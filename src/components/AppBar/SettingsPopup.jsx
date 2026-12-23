@@ -72,7 +72,7 @@ export default function SettingsPopup({ onClose }) {
   const [activeSection, setActiveSection] = useState("appearance");
   const [theme, setTheme]                 = useState("light");
   const [density, setDensity]             = useState("comfortable");
-  const [notifs, setNotifs]               = useState({ sound: true, email: false, desktop: true, lab: true, appt: true });
+  const [notifs, setNotifs]               = useState({ sound: true, digest: false, desktop: true, lab: true, appt: true });
   const [privacy, setPrivacy]             = useState({ twoFA: false, sessionLock: true, auditLog: true });
   const [lang, setLang]                   = useState("en");
   const [timezone, setTimezone]           = useState("Asia/Kolkata");
@@ -145,8 +145,8 @@ export default function SettingsPopup({ onClose }) {
             <SettingRow label="Desktop notifications" subtitle="Browser push notifications">
               <Toggle value={notifs.desktop} onChange={v => setNotifs(p => ({ ...p, desktop: v }))} color="var(--color-warning)" />
             </SettingRow>
-            <SettingRow label="Email digest" subtitle="Daily summary to your inbox">
-              <Toggle value={notifs.email} onChange={v => setNotifs(p => ({ ...p, email: v }))} color="var(--color-warning)" />
+            <SettingRow label="Account digest" subtitle="Daily summary for your account">
+              <Toggle value={notifs.digest} onChange={v => setNotifs(p => ({ ...p, digest: v }))} color="var(--color-warning)" />
             </SettingRow>
             <SettingRow label="Lab report alerts" subtitle="Notify when new reports are ready">
               <Toggle value={notifs.lab} onChange={v => setNotifs(p => ({ ...p, lab: v }))} color="var(--color-warning)" />

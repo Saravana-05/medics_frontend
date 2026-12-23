@@ -35,7 +35,7 @@ export const createClinic = async (clinicData) => {
     formData.append("clinic_type", clinicData.clinic_type || "");
     formData.append("registration_number", clinicData.registration_number || "");
     formData.append("gst_number", clinicData.gst_number || "");
-    formData.append("email", clinicData.email || "");
+    formData.append("username", clinicData.username || "");
     formData.append("mobile", clinicData.mobile || "");
     formData.append("alternate_mobile", clinicData.alternate_mobile || "");
     formData.append("address_line1", clinicData.address_line1 || "");
@@ -71,7 +71,7 @@ export const updateClinic = async (id, clinicData) => {
     formData.append("clinic_type", clinicData.clinic_type || "");
     formData.append("registration_number", clinicData.registration_number || "");
     formData.append("gst_number", clinicData.gst_number || "");
-    formData.append("email", clinicData.email || "");
+    formData.append("username", clinicData.username || "");
     formData.append("mobile", clinicData.mobile || "");
     formData.append("alternate_mobile", clinicData.alternate_mobile || "");
     formData.append("address_line1", clinicData.address_line1 || "");

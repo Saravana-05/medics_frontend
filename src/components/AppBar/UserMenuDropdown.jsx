@@ -81,7 +81,7 @@ export default function UserMenuDropdown({ user, onLogout, onClose }) {
             </button>
           </div>
 
-          {/* Name & email */}
+          {/* Name & username */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1">
               <span className="text-xs font-bold truncate" style={{ color: "var(--color-text-base)" }}>
@@ -90,7 +90,7 @@ export default function UserMenuDropdown({ user, onLogout, onClose }) {
               <BadgeCheck size={12} style={{ color: "var(--color-primary)", flexShrink: 0 }} />
             </div>
             <div className="text-[0.58rem] mt-0.5 truncate" style={{ color: "var(--color-text-muted)" }}>
-              {user?.email || "dr.aravind@medix.com"}
+              {user?.username || "dr.aravind"}
             </div>
           </div>
         </div>

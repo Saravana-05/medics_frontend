@@ -126,7 +126,7 @@ export default function ClinicBranches() {
       sortable: true,
       render: (row) => getClinicName(row.clinic_id)
     },
-    { key: "email", label: "Email", align: "left", sortable: true },
+    { key: "username", label: "Username", align: "left", sortable: true },
     { key: "mobile", label: "Mobile", align: "left", sortable: true },
     { key: "city", label: "City", align: "left", sortable: true },
     { key: "status", label: "Status", align: "left", sortable: true },

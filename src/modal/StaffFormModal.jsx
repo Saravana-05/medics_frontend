@@ -23,7 +23,7 @@ export default function StaffFormModal({ staff, onClose, onSave, isEdit = false 
     gender: "",
     dob: "",
     mobile: "",
-    email: "",
+    username: "",
     address_line1: "",
     address_line2: "",
     city: "",
@@ -106,7 +106,7 @@ export default function StaffFormModal({ staff, onClose, onSave, isEdit = false 
         gender: staff.gender || "",
         dob: staff.dob || "",
         mobile: staff.mobile || "",
-        email: staff.email || "",
+        username: staff.username || "",
         address_line1: staff.address_line1 || "",
         address_line2: staff.address_line2 || "",
         city: staff.city || "",
@@ -359,16 +359,16 @@ export default function StaffFormModal({ staff, onClose, onSave, isEdit = false 
                 </div>
                 <div>
                   <label className="text-[0.65rem] font-bold uppercase tracking-wide block mb-1" style={{ color: "var(--color-text-muted)" }}>
-                    Email
+                    Username
                   </label>
                   <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
+                    type="text"
+                    name="username"
+                    value={formData.username}
                     onChange={handleChange}
                     className="w-full px-2 py-1.5 rounded text-sm outline-none"
                     style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
-                    placeholder="Enter email address"
+                    placeholder="Enter username"
                   />
                 </div>
               </div>

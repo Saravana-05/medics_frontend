@@ -105,9 +105,12 @@ window.loadBusinessCredentials = async () => {
   credentialsStatus().textContent = 'Loading Business Credentials…';
   try {
     credentialsDrafts = await window.credentialsRequest('drafts/' + credentialsDraftBrowser);
-    const loaded = await Promise.all(Array.from(credentialsSections, async ([section, load]) => ({
-      section, load, result: await window.credentialsRequest(section),
-    })));
+    // Each read initializes the same book under a write lock. Keep reads
+    // sequential and apply the snapshots only after all sections succeed.
+    const loaded = [];
+    for (const [section, load] of credentialsSections) {
+      loaded.push({section, load, result: await window.credentialsRequest(section)});
+    }
     loaded.forEach(({section, load, result}) => {
       credentialsSnapshots.set(section, result);
       load(result.tables);

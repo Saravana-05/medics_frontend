@@ -44,7 +44,7 @@ export const createClinicBranch = async (branchData) => {
     formData.append("clinic_id", branchData.clinic_id || "");
     formData.append("branch_code", branchData.branch_code || "");
     formData.append("branch_name", branchData.branch_name || "");
-    formData.append("email", branchData.email || "");
+    formData.append("username", branchData.username || "");
     formData.append("mobile", branchData.mobile || "");
     formData.append("address_line1", branchData.address_line1 || "");
     formData.append("address_line2", branchData.address_line2 || "");
@@ -76,7 +76,7 @@ export const updateClinicBranch = async (id, branchData) => {
     formData.append("clinic_id", branchData.clinic_id || "");
     formData.append("branch_code", branchData.branch_code || "");
     formData.append("branch_name", branchData.branch_name || "");
-    formData.append("email", branchData.email || "");
+    formData.append("username", branchData.username || "");
     formData.append("mobile", branchData.mobile || "");
     formData.append("address_line1", branchData.address_line1 || "");
     formData.append("address_line2", branchData.address_line2 || "");

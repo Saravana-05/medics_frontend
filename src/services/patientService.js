@@ -60,7 +60,7 @@ export const createPatient = async (patientData) => {
     formData.append("gender", patientData.gender || "");
     formData.append("dob", patientData.dob || "");
     formData.append("mobile", patientData.mobile || "");
-    formData.append("email", patientData.email || "");
+    formData.append("username", patientData.username || "");
     formData.append("address_line1", patientData.address_line1 || "");
     formData.append("address_line2", patientData.address_line2 || "");
     formData.append("city", patientData.city || "");
@@ -102,7 +102,7 @@ export const updatePatient = async (id, patientData) => {
     formData.append("gender", patientData.gender || "");
     formData.append("dob", patientData.dob || "");
     formData.append("mobile", patientData.mobile || "");
-    formData.append("email", patientData.email || "");
+    formData.append("username", patientData.username || "");
     formData.append("address_line1", patientData.address_line1 || "");
     formData.append("address_line2", patientData.address_line2 || "");
     formData.append("city", patientData.city || "");

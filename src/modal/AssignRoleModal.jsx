@@ -63,7 +63,7 @@ export default function AssignRoleModal({ user, roles, userRoles, onClose, onAss
                 {user?.full_name}
               </div>
               <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                {user?.email}
+                {user?.username}
               </div>
             </div>
 

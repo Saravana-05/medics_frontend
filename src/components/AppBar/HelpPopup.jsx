@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   X, Search, BookOpen, MessageCircle, Video, Phone,
-  ChevronRight, ChevronDown, ExternalLink, Mail,
+  ChevronRight, ChevronDown, ExternalLink, UserRound,
   Headphones, FileText, Zap, Star
 } from "lucide-react";
 
@@ -157,7 +157,7 @@ export default function HelpPopup({ onClose }) {
               {[
                 { icon: Headphones, label: "Live Chat Support",   sub: "Available Mon–Sat 9AM–6PM",   badge: "Online",   color: "var(--color-success)" },
                 { icon: Phone,      label: "Phone Support",        sub: "+91 044 4567 8900",           badge: null,       color: "var(--color-primary)" },
-                { icon: Mail,       label: "Email Support",        sub: "support@medix.com",           badge: "24h reply", color: "var(--color-vital-height)"             },
+                { icon: UserRound,       label: "Username support",        sub: "support",           badge: "24h reply", color: "var(--color-vital-height)"             },
                 { icon: MessageCircle, label: "Submit a Ticket",   sub: "Track your issue online",     badge: null,       color: "var(--color-warning)" },
               ].map(({ icon: Icon, label, sub, badge, color }) => (
                 <div
