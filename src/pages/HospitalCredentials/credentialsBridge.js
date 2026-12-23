@@ -12,9 +12,17 @@ const credentialsFields = keys => Object.fromEntries(keys.map(key => [key, key])
 let credentialsBusy = false;
 
 function credentialsLock(lock) {
-  document.querySelectorAll('.content-area, #hcRenewalModal, #constitutionOverlay').forEach(node => {
+  // Lock the form, leaving its scroll viewport available during loading/saving.
+  document.querySelectorAll(`
+    .content-area > :not([data-hc-page="profile"]),
+    .panel-grid > .panel:not(:first-child),
+    .panel-grid > .panel:first-child > :not(.panel-body),
+    .panel-grid > .panel:first-child > .panel-body > *,
+    #hcRenewalModal, #constitutionOverlay
+  `).forEach(node => {
     node.inert = lock;
   });
+  document.querySelector('.content-area').inert = false;
 }
 
 async function credentialsSave(section, tables, options = {}) {
