@@ -46,7 +46,10 @@ export default function LoginPage({ onLogin }) {
       const user = await loginUser(username.trim(), password);
       completeLogin(user);
     } catch (failure) {
-      setError(failure.response ? "Invalid username or password." : "Cannot reach the login service.");
+      const status = failure.response?.status;
+      if (status === 401) setError("Invalid username or password.");
+      else if (status === 422) setError("The login service rejected the form. Check the required fields and API configuration.");
+      else setError(status ? `Login failed (HTTP ${status}). Please try again.` : "Cannot reach the login service.");
       setLoading(false);
     }
   };
