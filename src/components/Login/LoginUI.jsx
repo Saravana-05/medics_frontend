@@ -4,7 +4,6 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import StethoscopeHandDrawn from "../../assets/stethoscope_HandDrawn.png";
 
 export default function LoginUI({
-  clientId,
   username,
   setUsername,
   password,
@@ -330,7 +329,7 @@ export default function LoginUI({
                   id="login-client"
                   type="text"
                   autoComplete="off"
-                  value={clientId}
+                  value=""
                   disabled
                 />
               </div>

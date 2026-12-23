@@ -1,4 +1,4 @@
-import SuperPasswordButton from "./SuperPasswordButton";
+import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
@@ -113,7 +113,7 @@ export default function CreateBookScreen({ onDismiss } = {}) {
         <form className="fm-password-row" onSubmit={validate}>
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="book-super-password">Super Password</label>
           <div className="fm-password-control">
-            <input id="book-super-password" type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
+            <input id="book-super-password" onKeyDown={submitSuperPasswordOnEnter} type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
               aria-describedby="book-password-hint" value={password} readOnly={checking || busy}
               onChange={event => { setPassword(event.target.value); setValid(false); setHint(""); }} />
             <button type="button" onClick={() => setShow(value => !value)}

@@ -1,5 +1,11 @@
 import "./superPassword.css";
 
+export function submitSuperPasswordOnEnter(event) {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
+
 export default function SuperPasswordButton({ validated, disabled }) {
   return <button type="submit" className="super-password-go" disabled={disabled || validated}
     title={validated ? "Super Password validated" : "Validate Super Password"}

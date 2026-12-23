@@ -1,4 +1,4 @@
-import SuperPasswordButton from "./SuperPasswordButton";
+import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { Folder, RotateCw, X, List } from "lucide-react";
 import { getBackupDrives, readActiveBook } from "../../services/bookService";
@@ -291,7 +291,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
             <form onSubmit={event => { event.preventDefault(); if (!token) enter(); }}>
               <div className="super-password-row"><div className="super-password-input"><label htmlFor="superPassword">Super Password</label>
               <div className="fm-password-control">
-                <input id="superPassword" ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type={visible ? "text" : "password"}
+                <input id="superPassword" onKeyDown={submitSuperPasswordOnEnter} ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type={visible ? "text" : "password"}
                   value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
                   onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
                 <button type="button" disabled={Boolean(token) || busy} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>

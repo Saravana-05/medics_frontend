@@ -1,4 +1,4 @@
-import SuperPasswordButton from "./SuperPasswordButton";
+import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
@@ -228,7 +228,7 @@ export default function DayClosureScreen({ onDismiss }) {
       <div className="fm-body dc-body">
         {state && !state.free_dayclose && <form className="dc-box dc-password" onSubmit={validate}>
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="closure-password">Super Password</label>
-          <input ref={passwordInput} id="closure-password" type="password" maxLength={10} placeholder="Enter password" autoComplete="off" value={password}
+          <input ref={passwordInput} id="closure-password" onKeyDown={submitSuperPasswordOnEnter} type="password" maxLength={10} placeholder="Enter password" autoComplete="off" value={password}
             disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setPasswordStatus(""); }}/></div>
           <SuperPasswordButton validated={Boolean(token)} disabled={busy}/></div>
           <span role="status" className={"dc-password-status" + (token ? " dc-sr-only" : passwordStatus === "Invalid Super Password" ? " dc-error" : "")}>{passwordStatus || "Can proceed only with valid password"}</span>

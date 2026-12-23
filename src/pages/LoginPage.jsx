@@ -1,9 +1,29 @@
 // src/pages/LoginPage.jsx
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { loginUser } from "../services/loginService";
 import LoginUI from "../components/Login/LoginUI";
 import { findHospitalByUsername } from "../services/hospitalRegistry";
+
+const HARDCODED_CREDENTIALS = {
+  "opdesk@gmail.com": {
+    password: "Password@123",
+    role: "doctor",
+    name: "Dr. Aravind Kumar",
+    roleName: "OP Desk"
+  },
+  "frontdesk@gmail.com": {
+    password: "Password@123",
+    role: "office",
+    name: "Priya Subramanian",
+    roleName: "Front Desk"
+  },
+  "platformdesk@gmail.com": {
+    password: "Password@123",
+    role: "platform",
+    name: "Platform Admin",
+    roleName: "Platform Desk"
+  }
+};
 
 // How long the animated success popup stays up before redirecting.
 const SUCCESS_POPUP_MS = 1400;
@@ -33,30 +53,30 @@ export default function LoginPage({ onLogin }) {
     setError("");
     setLoading(true);
 
-    const hospital = findHospitalByUsername(username.trim());
-    if (hospital && hospital.password === password) {
+    const userCred = HARDCODED_CREDENTIALS[username.trim()];
+    const hospital = !userCred ? findHospitalByUsername(username.trim()) : null;
+    if (userCred && userCred.password === password) {
+      completeLogin({
+        id: `hardcoded-${Date.now()}`,
+        name: userCred.name,
+        username: username.trim(),
+        email: username.trim(),
+        role: userCred.role,
+        roleName: userCred.roleName,
+      });
+    } else if (hospital && hospital.password === password) {
       completeLogin({
         id: hospital.id, name: hospital.adminName,
         username: hospital.username, role: "doctor", roleName: hospital.hospitalName,
       });
-      return;
-    }
-
-    try {
-      const user = await loginUser(username.trim(), password);
-      completeLogin(user);
-    } catch (failure) {
-      const status = failure.response?.status;
-      if (status === 401) setError("Invalid username or password.");
-      else if (status === 422) setError("The login service rejected the form. Check the required fields and API configuration.");
-      else setError(status ? `Login failed (HTTP ${status}). Please try again.` : "Cannot reach the login service.");
+    } else {
+      setError("Invalid username or password.");
       setLoading(false);
     }
   };
 
   return (
     <LoginUI
-      clientId={import.meta.env.VITE_CLIENT_ID || ""}
       username={username}
       setUsername={setUsername}
       password={password}
