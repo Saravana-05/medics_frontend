@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  X, Phone, Mail, MapPin, Award, Calendar,
+  X, Phone, UserRound, MapPin, Award, Calendar,
   Stethoscope, Clock, Star, Edit3, Camera, BadgeCheck,
   Activity, Users
 } from "lucide-react";
@@ -18,7 +18,7 @@ const DETAIL_ROWS = [
   { icon: Award,       label: "Qualification",    value: "MBBS, MD (General Medicine)"   },
   { icon: MapPin,      label: "Department",        value: "OPD – Block A, Room 204"      },
   { icon: Phone,       label: "Extension",         value: "+91 98765 43210"               },
-  { icon: Mail,        label: "Email",             value: "dr.aravind@medix.com"          },
+  { icon: UserRound,        label: "Username",             value: "dr.aravind"          },
   { icon: Clock,       label: "Working Hours",     value: "Mon–Sat  9:00 AM – 5:00 PM"   },
   { icon: Calendar,    label: "Joined",            value: "April 2012"                    },
 ];

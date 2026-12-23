@@ -10,7 +10,7 @@ import PhotoCamera from "./PhotoCamera";
 const contactFields = [
   ["address1", "Address-1"], ["address2", "Address-2"], ["city", "City"], ["pin", "Pin"],
   ["state", "State"], ["country", "Country"], ["phone1", "Phone-1", "tel"],
-  ["phone2", "Phone-2", "tel"], ["email", "E-Mail", "email"],
+  ["phone2", "Phone-2", "tel"], ["username", "Username", "text"],
 ];
 
 function PhotoCard({ profile, editing, change, onError }) {

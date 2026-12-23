@@ -142,7 +142,7 @@ export default function Patients() {
     { key: "gender", label: "Gender", align: "left", sortable: true },
     { key: "age", label: "Age", align: "left", sortable: true },
     { key: "mobile", label: "Mobile", align: "left", sortable: true },
-    { key: "email", label: "Email", align: "left", sortable: true },
+    { key: "username", label: "Username", align: "left", sortable: true },
     { key: "status", label: "Status", align: "left", sortable: true },
   ];
 

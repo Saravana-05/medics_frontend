@@ -10,7 +10,7 @@ export default function ClinicBranchFormModal({ branch, onClose, onSave, isEdit 
     clinic_id: "",
     branch_code: "",
     branch_name: "",
-    email: "",
+    username: "",
     mobile: "",
     address_line1: "",
     address_line2: "",
@@ -44,7 +44,7 @@ export default function ClinicBranchFormModal({ branch, onClose, onSave, isEdit 
         clinic_id: branch.clinic_id || "",
         branch_code: branch.branch_code || "",
         branch_name: branch.branch_name || "",
-        email: branch.email || "",
+        username: branch.username || "",
         mobile: branch.mobile || "",
         address_line1: branch.address_line1 || "",
         address_line2: branch.address_line2 || "",
@@ -197,16 +197,16 @@ export default function ClinicBranchFormModal({ branch, onClose, onSave, isEdit 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-[0.65rem] font-bold uppercase tracking-wide block mb-1" style={{ color: "var(--color-text-muted)" }}>
-                    Email
+                    Username
                   </label>
                   <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
+                    type="text"
+                    name="username"
+                    value={formData.username}
                     onChange={handleChange}
                     className="w-full px-2 py-1.5 rounded text-sm outline-none"
                     style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
-                    placeholder="Enter email address"
+                    placeholder="Enter username"
                   />
                 </div>
                 <div>

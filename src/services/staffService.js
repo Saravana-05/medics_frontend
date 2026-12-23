@@ -52,7 +52,7 @@ export const createStaff = async (staffData) => {
     formData.append("gender", staffData.gender || "");
     formData.append("dob", staffData.dob || "");
     formData.append("mobile", staffData.mobile || "");
-    formData.append("email", staffData.email || "");
+    formData.append("username", staffData.username || "");
     formData.append("address_line1", staffData.address_line1 || "");
     formData.append("address_line2", staffData.address_line2 || "");
     formData.append("city", staffData.city || "");
@@ -91,7 +91,7 @@ export const updateStaff = async (id, staffData) => {
     formData.append("gender", staffData.gender || "");
     formData.append("dob", staffData.dob || "");
     formData.append("mobile", staffData.mobile || "");
-    formData.append("email", staffData.email || "");
+    formData.append("username", staffData.username || "");
     formData.append("address_line1", staffData.address_line1 || "");
     formData.append("address_line2", staffData.address_line2 || "");
     formData.append("city", staffData.city || "");
@@ -127,7 +127,6 @@ export const deleteStaff = async (id) => {
 
 const PERSONNEL_API = BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/staff";
 const workbookFields = {
-  email: "E-Mail",
   care_of_phone_1: "Care_Of_Phone-1",
   care_of_phone_2: "Care_Of_Phone-2",
   course_long_name: "Course_LongName",

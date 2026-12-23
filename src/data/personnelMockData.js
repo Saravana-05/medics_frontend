@@ -16,7 +16,7 @@ export const blankPersonnel = {
   staffId: "", initial: "", salutation: "", name: "", gender: "", birthDate: "",
   maritalStatus: "", bloodGroup: "", discipline: personnelDisciplines[0], photo: "",
   address1: "", address2: "", city: "", pin: "", state: "", country: "",
-  phone1: "", phone2: "", email: "", latitude: "", longitude: "",
+  phone1: "", phone2: "", username: "", latitude: "", longitude: "",
   qualification: "", workStatus: workStatuses[0], profileStatus: profileStatuses[0],
   clinicalDivision: "", clinicalField: "", assignedTo: "", assignedShift: "",
   relationship: "", careName: "", carePhone1: "", carePhone2: "",

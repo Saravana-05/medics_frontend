@@ -79,7 +79,7 @@ export default function UsersManagement() {  // Changed from "Users" to "UsersMa
   };
 
   const handleView = (user) => {
-    alert(`View User: ${user.full_name}\nEmail: ${user.email}\nRole: ${user.role_name}`);
+    alert(`View User: ${user.full_name}\nUsername: ${user.username}\nRole: ${user.role_name}`);
   };
 
   const handleEdit = (user) => {
@@ -112,7 +112,7 @@ export default function UsersManagement() {  // Changed from "Users" to "UsersMa
 
   const columns = [
     { key: "full_name", label: "Full Name", align: "left", sortable: true },
-    { key: "email", label: "Email", align: "left", sortable: true },
+    { key: "username", label: "Username", align: "left", sortable: true },
     { key: "role_name", label: "Role", align: "left", sortable: true },
     { key: "is_verified", label: "Verified", align: "left", sortable: true },
     { key: "is_active", label: "Status", align: "left", sortable: true },
@@ -229,7 +229,7 @@ export default function UsersManagement() {  // Changed from "Users" to "UsersMa
           columns={customColumns}
           data={customData}
           title="Users List"
-          searchPlaceholder="Search by name, email..."
+          searchPlaceholder="Search by name, username..."
           onView={handleView}
           onEdit={handleEdit}
           onDelete={handleDelete}

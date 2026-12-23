@@ -17,7 +17,7 @@ const FrontOfficeDeskScreen = ({ user, onLogout }) => {
   // Mock user data if not provided via props
   const currentUser = user || {
     name: "Front Desk Staff",
-    email: "frontdesk@medix.com",
+    username: "frontdesk",
     role: "Front Office",
     department: "Reception"
   };

@@ -126,7 +126,7 @@ function HospitalRegistration({ onDismiss } = {}) {
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-slate-600 mb-1 block">Username *</label>
-                      <Field icon={UserRound} type="text" placeholder="Login username or email" value={form.username} onChange={setField("username")} required />
+                      <Field icon={UserRound} type="text" placeholder="Login username" value={form.username} onChange={setField("username")} required />
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-slate-600 mb-1 block">Password *</label>

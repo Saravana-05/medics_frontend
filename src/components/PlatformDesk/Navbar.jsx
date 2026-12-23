@@ -70,7 +70,7 @@ export default function Navbar({ user, onLogout, toggleSidebar, isSidebarOpen })
                 <div className="p-3 border-b" style={{ borderColor: "var(--color-border)" }}>
                   <div className="text-sm font-semibold">{user?.name || "Platform Admin"}</div>
                   <div className="text-[0.6rem] mt-0.5" style={{ color: "var(--color-text-muted)" }}>Platform Administrator</div>
-                  <div className="text-[0.55rem] mt-1" style={{ color: "var(--color-primary)" }}>{user?.email || "admin@medix.com"}</div>
+                  <div className="text-[0.55rem] mt-1" style={{ color: "var(--color-primary)" }}>{user?.username || "admin"}</div>
                 </div>
                 <div className="py-1">
                   <button className="w-full px-3 py-1.5 text-left text-xs hover:bg-surface-alt transition-colors flex items-center gap-2">

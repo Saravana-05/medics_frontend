@@ -5,8 +5,6 @@ import StethoscopeHandDrawn from "../../assets/stethoscope_HandDrawn.png";
 
 export default function LoginUI({
   clientId,
-  setClientId,
-  desktop,
   username,
   setUsername,
   password,
@@ -332,27 +330,23 @@ export default function LoginUI({
                   id="login-client"
                   type="text"
                   autoComplete="off"
-                  required
-                  maxLength={64}
                   value={clientId}
-                  disabled={desktop}
-                  onChange={(event) => setClientId(event.target.value)}
-                  placeholder="Enter Client ID"
+                  disabled
                 />
               </div>
             </div>
 
             <div className="medix-field">
-              <label htmlFor="login-email">Email</label>
+              <label htmlFor="login-username">Username</label>
               <div className="medix-input-wrap">
                 <input
-                  id="login-email"
-                  type="email"
+                  id="login-username"
+                  type="text"
                   autoComplete="username"
                   required
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
-                  placeholder="Enter Registered Email"
+                  placeholder="Enter username"
                 />
               </div>
             </div>

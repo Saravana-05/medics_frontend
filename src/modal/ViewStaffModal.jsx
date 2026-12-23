@@ -120,8 +120,8 @@ export default function ViewStaffModal({ staff, onClose }) {
                   <div className="flex items-start gap-2">
                     <Mail size={14} className="mt-0.5" style={{ color: "var(--color-text-muted)" }} />
                     <div>
-                      <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>Email Address</div>
-                      <div className="text-sm font-medium">{staff.email || "—"}</div>
+                      <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>Username</div>
+                      <div className="text-sm font-medium">{staff.username || "—"}</div>
                     </div>
                   </div>
                 </div>

@@ -18,7 +18,7 @@ export default function PatientFormModal({ patient, onClose, onSave, isEdit = fa
     gender: "",
     dob: "",
     mobile: "",
-    email: "",
+    username: "",
     address_line1: "",
     address_line2: "",
     city: "",
@@ -99,7 +99,7 @@ export default function PatientFormModal({ patient, onClose, onSave, isEdit = fa
         gender: patient.gender || "",
         dob: patient.dob ? patient.dob.split('T')[0] : "",
         mobile: patient.mobile || "",
-        email: patient.email || "",
+        username: patient.username || "",
         address_line1: patient.address_line1 || "",
         address_line2: patient.address_line2 || "",
         city: patient.city || "",
@@ -316,16 +316,16 @@ export default function PatientFormModal({ patient, onClose, onSave, isEdit = fa
                 </div>
                 <div>
                   <label className="text-[0.65rem] font-bold uppercase tracking-wide block mb-1" style={{ color: "var(--color-text-muted)" }}>
-                    Email
+                    Username
                   </label>
                   <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
+                    type="text"
+                    name="username"
+                    value={formData.username}
                     onChange={handleChange}
                     className="w-full px-2 py-1.5 rounded text-sm outline-none"
                     style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
-                    placeholder="Enter email address"
+                    placeholder="Enter username"
                   />
                 </div>
               </div>

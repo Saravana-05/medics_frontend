@@ -29,7 +29,7 @@ export const createUser = async (userData) => {
   try {
     const formData = new FormData();
     formData.append("full_name", userData.full_name || "");
-    formData.append("email", userData.email || "");
+    formData.append("username", userData.username || "");
     formData.append("password", userData.password || "");
     formData.append("contact", userData.contact || "");
 

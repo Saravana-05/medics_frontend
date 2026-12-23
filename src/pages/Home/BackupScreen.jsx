@@ -246,7 +246,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
       }
       await copyBackupFile(fullZipPath, scope, code);
       setCopiedPath(normalizedZipKey);
-      addMessage(`Copied ${fileName} to Windows clipboard. Paste directly into Explorer, WhatsApp, or Email.`, "success");
+      addMessage(`Copied ${fileName} to Windows clipboard. Paste directly into Explorer or WhatsApp.`, "success");
     } catch (failure) {
       addMessage(failure.message, "error");
     } finally {

@@ -16,7 +16,7 @@ export default function Settings() {
           <p className="text-xs mt-1 text-text-muted">Coming soon</p>
         </div>
         <div className="p-3 rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
-          <h3 className="text-sm font-semibold">Email Configuration</h3>
+          <h3 className="text-sm font-semibold">Username Configuration</h3>
           <p className="text-xs mt-1 text-text-muted">Coming soon</p>
         </div>
       </div>

@@ -9,7 +9,7 @@ export default function ClinicFormModal({ clinic, onClose, onSave, isEdit = fals
     clinic_type: "",
     registration_number: "",
     gst_number: "",
-    email: "",
+    username: "",
     mobile: "",
     alternate_mobile: "",
     address_line1: "",
@@ -32,7 +32,7 @@ export default function ClinicFormModal({ clinic, onClose, onSave, isEdit = fals
         clinic_type: clinic.clinic_type || "",
         registration_number: clinic.registration_number || "",
         gst_number: clinic.gst_number || "",
-        email: clinic.email || "",
+        username: clinic.username || "",
         mobile: clinic.mobile || "",
         alternate_mobile: clinic.alternate_mobile || "",
         address_line1: clinic.address_line1 || "",
@@ -189,16 +189,16 @@ export default function ClinicFormModal({ clinic, onClose, onSave, isEdit = fals
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-[0.65rem] font-bold uppercase tracking-wide block mb-1" style={{ color: "var(--color-text-muted)" }}>
-                    Email
+                    Username
                   </label>
                   <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
+                    type="text"
+                    name="username"
+                    value={formData.username}
                     onChange={handleChange}
                     className="w-full px-2 py-1.5 rounded text-sm outline-none"
                     style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
-                    placeholder="Enter email address"
+                    placeholder="Enter username"
                   />
                 </div>
                 <div>
