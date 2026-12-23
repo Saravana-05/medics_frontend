@@ -1,3 +1,4 @@
+import SuperPasswordButton from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { Folder, RotateCw, X, List } from "lucide-react";
 import { getBackupDrives, readActiveBook } from "../../services/bookService";
@@ -288,13 +289,13 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
         <div className="restore-gate">
           <div className="restore-pad restore-gate-fields">
             <form onSubmit={event => { event.preventDefault(); if (!token) enter(); }}>
-              <label htmlFor="superPassword">Super Password</label>
+              <div className="super-password-row"><div className="super-password-input"><label htmlFor="superPassword">Super Password</label>
               <div className="fm-password-control">
                 <input id="superPassword" ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type={visible ? "text" : "password"}
                   value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
                   onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
                 <button type="button" disabled={Boolean(token) || busy} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
-              </div>
+              </div></div><SuperPasswordButton validated={Boolean(token)} disabled={busy}/></div>
             </form>
             <div className="restore-status"><label htmlFor="status">Software and Data Status</label>
               <span className="fm-inline"><input id="status" readOnly className={ready ? "fm-ready" : "fm-not-ready"}

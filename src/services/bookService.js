@@ -91,8 +91,8 @@ export async function closeBook() {
   saveActiveBook(null);
 }
 
-export async function deleteBook(bookCode) {
-  await booksApi.delete("/" + encodeURIComponent(bookCode));
+export async function deleteBook(bookCode, token) {
+  await booksApi.delete("/" + encodeURIComponent(bookCode), { headers: { "X-Restore-Token": token } });
   if (readActiveBook()?.book_code === bookCode) saveActiveBook(null);
 }
 

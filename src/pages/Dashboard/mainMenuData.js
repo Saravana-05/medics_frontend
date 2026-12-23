@@ -46,7 +46,6 @@ export const mainMenuItems = [
       { label: "Backup Current Book", action: "backup" }, { label: "Restore Current-Year Data", action: "restore" }, { separator: true },
       { label: "Day Closure", action: "day-closure" }, { separator: true },
       { label: "Wipe All Transaction Data" }, { label: "Wipe Inessential Data" }, { label: "Export Data Settings" },
-      { separator: true }, { label: "Delete Book", action: "delete-book" },
     ],
   },
   {
@@ -54,6 +53,8 @@ export const mainMenuItems = [
     items: [
       { label: "Help & About" }, { separator: true }, { label: "Connect to Trident" }, { label: "Software Keys" },
       { separator: true, requiresBook: true }, { label: "Close Current Book", action: "close-book", requiresBook: true },
+      { label: "Modify Book", action: "modify-book", requiresBook: true },
+      { label: "Delete Book", action: "delete-book", requiresBook: true },
     ],
   },
 ];

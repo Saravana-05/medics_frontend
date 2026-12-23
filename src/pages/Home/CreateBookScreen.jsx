@@ -1,3 +1,4 @@
+import SuperPasswordButton from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
@@ -110,14 +111,14 @@ export default function CreateBookScreen({ onDismiss } = {}) {
     <div className="fm-form fm-create-screen">
       <div className="fm-body">
         <form className="fm-password-row" onSubmit={validate}>
-          <label htmlFor="book-super-password">Super Password</label>
+          <div className="super-password-row"><div className="super-password-input"><label htmlFor="book-super-password">Super Password</label>
           <div className="fm-password-control">
-            <input id="book-super-password" type={show ? "text" : "password"} autoComplete="off" autoFocus
+            <input id="book-super-password" type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
               aria-describedby="book-password-hint" value={password} readOnly={checking || busy}
               onChange={event => { setPassword(event.target.value); setValid(false); setHint(""); }} />
             <button type="button" onClick={() => setShow(value => !value)}
               aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button>
-          </div>
+          </div></div><SuperPasswordButton validated={valid} disabled={checking || busy}/></div>
           <span id="book-password-hint" role="status" className={hint && !valid ? "fm-error" : "fm-ok"}>
             {hint || "Can proceed only with valid password"}
           </span>

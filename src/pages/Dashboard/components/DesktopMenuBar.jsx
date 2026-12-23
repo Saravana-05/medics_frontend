@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
-import { ACTIVE_BOOK_EVENT, closeBook, deleteBook, getActiveBook, readActiveBook } from "../../../services/bookService";
+import { ACTIVE_BOOK_EVENT, closeBook, getActiveBook, readActiveBook } from "../../../services/bookService";
 import { mainMenuItems } from "../mainMenuData";
 
 function MenuItems({ items, onSelect, submenu = false }) {
@@ -62,17 +62,8 @@ export default function DesktopMenuBar({ onLogout, welcome }) {
     if (["backup", "backup-all", "restore", "restore-create", "day-closure"].includes(action)) {
       navigate("/main-menu-2?books=" + action);
     }
-    if (action === "delete-book") {
-      const book = readActiveBook();
-      if (!book || !window.confirm(
-        "Permanently delete the currently open book for " + book.company_name + " (" + book.financial_year
-        + ")? Take a backup first. This will remove its database folder and profile record."
-      )) return;
-      try {
-        await deleteBook(book.book_code);
-      } catch (failure) {
-        window.alert(failure.message);
-      }
+    if (["modify-book", "delete-book"].includes(action) && readActiveBook()) {
+      navigate("/main-menu-2?books=" + action);
     }
     if (action === "close-book" && readActiveBook()) {
       try {
