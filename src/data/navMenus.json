@@ -81,12 +81,9 @@
     "icon": "Wrench",
     "items": [
       "Report File Manager",
-      "Show Current Book Profile",
       "Backup Current Book",
       "Restore Current Backup",
-      "Shift Closure",
       "Day Closure",
-      "Year Closure",
       "Wipe All Transaction Data",
       "Wipe Inessential Data",
       "Export Data Settings"

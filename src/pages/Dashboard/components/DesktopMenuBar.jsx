@@ -58,8 +58,8 @@ export default function DesktopMenuBar({ onLogout, welcome }) {
   const handleSelect = async action => {
     setOpenMenu(null);
     if (action === "create-book") navigate("/main-menu-2?books=create");
-    if (action === "open-books") navigate(welcome ? "/company-books" : "/main-menu-2?books=open");
-    if (["backup", "backup-all", "restore", "restore-create"].includes(action)) {
+    if (action === "open-books") navigate("/main-menu-2?books=open");
+    if (["backup", "backup-all", "restore", "restore-create", "day-closure"].includes(action)) {
       navigate("/main-menu-2?books=" + action);
     }
     if (action === "delete-book") {

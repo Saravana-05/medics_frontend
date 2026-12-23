@@ -548,3 +548,15 @@
     max-width: none;
   }
 }
+
+.fm-page .fm-backup-shell .fm-icon-btn {
+  background:linear-gradient(#60b2e8,#3389c4,#226ca4);
+  border:1px solid #226ca4;
+  box-shadow:inset 1px 1px 1px #ffffff80,inset -1px -1px 1px #0003;
+}
+.fm-page .fm-backup-shell #openFolder {
+  background:linear-gradient(#f6d96a,#dcae29,#be8c16); border-color:#be8c16;
+}
+.fm-page .fm-backup-shell #copyName {
+  background:linear-gradient(#8fd8e8,#4ebcd4,#2795af); border-color:#2795af;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createConfiguredBook, getBooks, validateBookPassword } from "../../services/bookService";
+import { CalendarDays } from "lucide-react";
+import { createConfiguredBook, validateBookPassword } from "../../services/bookService";
 import { getAllUsers } from "../../services/userService";
 import FileManagementShell from "./FileManagementShell";
 
@@ -19,8 +20,8 @@ export default function CreateBookScreen({ onDismiss } = {}) {
   const current = iso(today.getFullYear(), today.getMonth() + 1, today.getDate());
   const currentPeriodStart = iso(today.getFullYear() - (today.getMonth() < 3 ? 1 : 0), 4, 1);
   const [first, setFirst] = useState(currentPeriodStart);
-  const [hospitalNames, setHospitalNames] = useState([]);
   const [start, setStart] = useState(current);
+  const [startPickerOpen, setStartPickerOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [valid, setValid] = useState(false);
@@ -32,6 +33,26 @@ export default function CreateBookScreen({ onDismiss } = {}) {
   const [users, setUsers] = useState([]);
   const name = useRef(null);
   const last = periodEnd(first);
+  const minStart = first && first > iso(today.getFullYear(), 1, 1) ? first : iso(today.getFullYear(), 1, 1);
+  const validDates = [];
+  if (first && last && minStart <= last) {
+    const [year, month, day] = minStart.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+    for (let value = minStart; value <= last; value = iso(date.getFullYear(), date.getMonth() + 1, date.getDate())) {
+      validDates.push(value);
+      date.setDate(date.getDate() + 1);
+    }
+  }
+  const startYear = start.slice(0, 4);
+  const startMonth = start.slice(0, 7);
+  const years = [...new Set(validDates.map(value => value.slice(0, 4)))];
+  const months = [...new Set(validDates.filter(value => value.startsWith(startYear)).map(value => value.slice(0, 7)))];
+  const days = validDates.filter(value => value.startsWith(startMonth));
+  function changeStart(prefix) {
+    const matching = validDates.filter(value => value.startsWith(prefix));
+    const next = matching.find(value => value.slice(-2) === start.slice(-2)) || matching[0];
+    if (next) setStart(next);
+  }
 
   useEffect(() => {
     if (valid) name.current?.focus();
@@ -46,20 +67,6 @@ export default function CreateBookScreen({ onDismiss } = {}) {
       if (active) setUsers([...new Set(names)].sort((a, b) => a.localeCompare(b)));
     }).catch(() => { if (active) setUsers([]); });
     return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getBooks(controller.signal).then(books => {
-      if (controller.signal.aborted) return;
-      const unique = new Map();
-      for (const book of books) {
-        const value = book.company_name?.trim();
-        if (value) unique.set(value.replace(/\s+/g, " ").toLowerCase(), value);
-      }
-      setHospitalNames([...unique.values()].sort((a, b) => a.localeCompare(b)));
-    }).catch(() => {});
-    return () => controller.abort();
   }, []);
 
   async function validate(event) {
@@ -115,12 +122,10 @@ export default function CreateBookScreen({ onDismiss } = {}) {
             {hint || "Can proceed only with valid password"}
           </span>
         </form>
-        <form id="create-book-form" onSubmit={submit}>
+        <form id="create-book-form" autoComplete="off" onSubmit={submit}>
           <fieldset disabled={!valid || busy || Boolean(created)} className={"fm-create-fields" + (valid ? "" : " fm-content-locked")}>
             <section className="fm-block"><h2>Hospital &amp; Financial Period</h2>
-              <label>Hospital Name<input ref={name} name="company" maxLength={50} required list="existing-hospital-names" autoComplete="off" />
-                <datalist id="existing-hospital-names">{hospitalNames.map(hospital => <option key={hospital} value={hospital} />)}</datalist>
-              </label>
+              <label>Hospital Name<input ref={name} name="company" maxLength={50} required autoComplete="off" /></label>
               <div className="fm-three">
                 <label>From Date<input type="date" lang="en-GB" required min={currentPeriodStart} value={first} onChange={event => {
                   const value = event.target.value;
@@ -129,7 +134,29 @@ export default function CreateBookScreen({ onDismiss } = {}) {
                   if (value && (start < value || start > end)) setStart(value);
                 }} /></label>
                 <label>To Date<input readOnly value={british(last)} /></label>
-                <label>Start Date<input type="date" lang="en-GB" required min={first} max={last} value={start} onChange={event => setStart(event.target.value)} /></label>
+                <div style={{ display: "grid", gap: 3, minWidth: 0, position: "relative" }}
+                  onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setStartPickerOpen(false); }}
+                  onKeyDown={event => { if (event.key === "Escape") setStartPickerOpen(false); }}>
+                  <label htmlFor="start-date">Start Date</label>
+                  <button id="start-date" type="button" className="fm-button" aria-expanded={startPickerOpen}
+                    aria-label={"Start Date " + british(start)} disabled={!validDates.length}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", fontWeight: 400 }}
+                    onClick={() => setStartPickerOpen(open => !open)}>
+                    <span>{british(start)}</span><CalendarDays size={13} aria-hidden="true" />
+                  </button>
+                  {startPickerOpen && <div style={{ position: "absolute", top: "100%", right: 0, width: 218, padding: 8,
+                    zIndex: 10, background: "#fff", border: "1px solid #adc0bc", boxShadow: "0 2px 6px #0002" }}>
+                    <div className="fm-inline" style={{ marginBottom: 6 }}>
+                      <select aria-label="Start month" value={startMonth} onChange={event => changeStart(event.target.value)}>{months.map(value => <option key={value} value={value}>{new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1).toLocaleString("en-GB", { month: "long" })}</option>)}</select>
+                      <select aria-label="Start year" value={startYear} onChange={event => changeStart(event.target.value)}>{years.map(value => <option key={value} value={value}>{value}</option>)}</select>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 2 }}>
+                      {days.map(value => <button key={value} type="button" className={"fm-button" + (value === start ? " primary" : "")}
+                        aria-label={british(value)} style={{ minWidth: 0, padding: 2, minHeight: 24 }}
+                        onClick={() => { setStart(value); setStartPickerOpen(false); document.getElementById("start-date")?.focus(); }}>{value.slice(-2)}</button>)}
+                    </div>
+                  </div>}
+                </div>
               </div>
             </section>
             <section className="fm-block"><h2>Book Settings &amp; Users</h2>

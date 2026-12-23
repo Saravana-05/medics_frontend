@@ -15,7 +15,7 @@ export const mainMenuItems = [
       { label: "Primary Settings", children: [
         { label: "Business Credentials", action: "business-credentials" },
         { label: "Drop-down List", action: "dropdown-list" },
-        ...["Software Options List", "Output Design Formats", "Hospital Rooms List", "Hospital Wards & Departments"].map(label => ({ label })),
+        ...["Hospital Rooms List", "Hospital Wards & Departments"].map(label => ({ label })),
       ] },
       { separator: true },
       { label: "Set Personnel List", children: [
@@ -42,9 +42,9 @@ export const mainMenuItems = [
   {
     label: "Tools",
     items: [
-      { label: "Report File Manager" }, { label: "Show Current Book Profile" }, { separator: true },
+      { label: "Report File Manager" }, { separator: true },
       { label: "Backup Current Book", action: "backup" }, { label: "Restore Current-Year Data", action: "restore" }, { separator: true },
-      { label: "Shift Closure" }, { label: "Day Closure" }, { label: "Year Closure" }, { separator: true },
+      { label: "Day Closure", action: "day-closure" }, { separator: true },
       { label: "Wipe All Transaction Data" }, { label: "Wipe Inessential Data" }, { label: "Export Data Settings" },
       { separator: true }, { label: "Delete Book", action: "delete-book" },
     ],
