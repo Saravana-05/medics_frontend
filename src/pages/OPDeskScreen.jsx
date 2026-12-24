@@ -10,7 +10,7 @@ import PrescriptionTabs from "./OPDeskScreen/PrescriptionTabs";
 import PrescriptionEntryTab, { ModernToolbar } from "./OPDeskScreen/PrescriptionEntryTab";
 import PrescriptionSidePanel from "./OPDeskScreen/PrescriptionSidePanel";
 import { TAB_CONFIGS } from "../config/tabConfig";
-import { getDeskPatients, getDropdowns, removeDeskPatient, saveDeskPatient } from "../services/clinicalWorkspace";
+import { getDeskPatients, getDropdowns, saveDeskPatient } from "../services/clinicalWorkspace";
 import "./OPDeskScreen/responsive.css";
 import PreviousVisitsTable from "./OPDeskScreen/PreviousVisitsTable";
 import Divider from "@mui/material/Divider";
@@ -265,16 +265,6 @@ export default function OPDeskScreen({ user, onLogout }) {
     });
   }
 
-  function deletePatient() {
-    if (!selectedPatient || !window.confirm("Delete the selected patient and their Doctor’s Desk consultation?")) return;
-    const id = selectedPatient.id;
-    commit(() => removeDeskPatient(id), () => {
-      setPatients(previous => previous.filter(patient => patient.id !== id));
-      setSelectedPatient(null);
-      setDrugs([]); setLabs([]); setServices([]); setIpEntries([]); setCarePlanItems([]);
-    });
-  }
-
   // Loads a Drug/Lab Group's items into that tab's grid, adding to whatever's
   // already there — same computeRowDisplay/enrichItem logic the add-row itself
   // uses, just applied to every item in the group at once. Appending (not
@@ -380,17 +370,11 @@ export default function OPDeskScreen({ user, onLogout }) {
 
 
       {failure && <p role="alert" className="px-3 py-2 text-red-800">{failure}</p>}
-      <div className="flex flex-wrap gap-2 px-3 py-1">
-        <button type="button" disabled={busy || !selectedPatient} className="rounded border px-3 py-2 disabled:opacity-50"
-          onClick={() => selectPatient(patients.find(patient => patient.id === selectedPatient?.id))}>Reset unsaved changes</button>
-        <button type="button" disabled={busy || !selectedPatient} className="rounded border px-3 py-2 text-red-800 disabled:opacity-50"
-          onClick={deletePatient}>Delete selected patient</button>
-      </div>
 
       {/* ── Second Row: LeftSidebar + PatientInfoBar + RightSidebar ── */}
       {/* On tablet/mobile this row is capped at 50% of viewport height and scrolls
           internally, so the main workspace below always keeps usable space. */}
-      <div className="desk-patient-row flex-shrink-0 flex items-stretch gap-[5px] max-h-screen overflow-y-auto md:max-h-none lg:h-[240px] lg:min-h-[240px] lg:max-h-[240px] lg:overflow-visible">
+      <div className="desk-patient-row flex-shrink-0 flex items-stretch gap-[5px] pt-[5px] max-h-screen overflow-y-auto md:max-h-none lg:h-[240px] lg:min-h-[240px] lg:max-h-[240px] lg:overflow-visible">
         <div className="flex-shrink-0 flex mb-[8px]">
           <LeftSidebar
             activePanel={leftPanel}

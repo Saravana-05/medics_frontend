@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
-// START: MODIFY_BOOK_SETTINGS_REMOVABLE
-import { Settings } from "lucide-react";
-// END: MODIFY_BOOK_SETTINGS_REMOVABLE
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
 import { deleteBook, openBook, readActiveBook } from "../../services/bookService";
 import { restoreRequest } from "../../services/restoreService";
 import FileManagementShell from "./FileManagementShell";
-import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import ThreeModeIconButton from "./ThreeModeIconButton";
 
 async function request(code, token, data, suffix = "") {
   const response = await fetch(BOOKS_API_BASE_URL.replace(/\/+$/, "") + "/api/v1/books/" + encodeURIComponent(code) + "/edit" + suffix, {
@@ -111,12 +108,13 @@ export default function BookEditScreen({ deleting, onDismiss }) {
 
   return <FileManagementShell title={deleting ? "Delete Book" : "Modify Book"} subtitle={state ? state.company_name + " (" + state.financial_year + ")" : book ? book.company_name + " (" + book.financial_year + ")" : "Open a book first."}
     shellClassName="book-edit-shell"
+    onClose={onDismiss} closeDisabled={busy}
     headerAction={
       /* START: MODIFY_BOOK_SETTINGS_REMOVABLE */
       <div className="modify-book-header">
-        {!deleting && <button type="button" className="modify-book-settings" disabled={!token || busy || !state} aria-label="Settings" title="Settings" onClick={openSettings}><Settings size={21}/></button>}
+        {!deleting && <ThreeModeIconButton family="options" disabled={!token || busy || !state}
+          ariaLabel="Settings" title="Settings" onClick={openSettings} />}
         {/* END: MODIFY_BOOK_SETTINGS_REMOVABLE */}
-        <button type="button" className="book-edit-close" disabled={busy} aria-label="Close" title="Close" onClick={onDismiss}><X size={18}/></button>
         {/* START: MODIFY_BOOK_SETTINGS_REMOVABLE */}
       </div>
       /* END: MODIFY_BOOK_SETTINGS_REMOVABLE */
@@ -125,11 +123,13 @@ export default function BookEditScreen({ deleting, onDismiss }) {
       <div className="fm-body">
         <form className="super-password-row fm-block" onSubmit={validate}>
           <div className="super-password-input"><label htmlFor="edit-password">Super Password</label><input id="edit-password" onKeyDown={submitSuperPasswordOnEnter} ref={input} type="password" maxLength={10} autoComplete="off" value={password} disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setMessage(""); }}/></div>
-          <SuperPasswordButton validated={Boolean(token)} disabled={busy || !state}/>
+          <ThreeModeIconButton type="submit" family="go" disabled={!password.trim() || busy || !state || Boolean(token)}
+            title={token ? "Super Password validated" : "Validate Super Password"}
+            ariaLabel={token ? "Super Password validated" : "Validate Super Password"} />
           <span role="status" className={error ? "fm-error" : "fm-ok"}>{message || (!token ? "Can proceed only with valid password" : "")}</span>
         </form>
         <form id="book-edit-form" onSubmit={act}>
-          <fieldset className="fm-block">
+          <fieldset className="fm-block" disabled={!token || busy || !state}>
             <label>Name of the Company<input maxLength={50} required value={name} readOnly={deleting || !editing} disabled={!token || busy || !state || deleting || !editing} autoComplete="off" onChange={event => setName(event.target.value)}/></label>
             <div className="fm-three">
               <label>From Year<input readOnly value={state?.from_date?.slice(0,4) || book?.financial_year?.slice(0,4) || ""}/></label>

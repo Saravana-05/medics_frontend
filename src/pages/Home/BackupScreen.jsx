@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Folder, RotateCw, X } from "lucide-react";
+import ThreeModeIconButton from "./ThreeModeIconButton";
 import {
   backupAllData,
   backupCurrentYearBook,
@@ -315,7 +315,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         : "Business Data and Financial Year Splits")
     : (active ? `${active.company_name} (${active.financial_year})` : "Open a book first.");
 
-  const headerAction = <div className="fm-inline">{isAllData ? (
+  const headerAction = isAllData ? (
     <div className="fm-backup-tabs" role="tablist" aria-label="Backup views">
       <button
         ref={processTabRef}
@@ -346,7 +346,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         Data List ({dataList ? dataList.length : 0})
       </button>
     </div>
-  ) : null}<button type="button" id="closeButton" className="fm-icon-btn" disabled={busy} onClick={onDismiss} title="Close" aria-label="Close"><X size={17} /></button></div>;
+  ) : null;
 
   const isCopyChecked = copiedPath === normalizedZipKey && copyEnabled;
 
@@ -355,6 +355,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
       title={title}
       subtitle={subtitle}
       headerAction={headerAction}
+      onClose={onDismiss} closeDisabled={busy} closeId="closeButton"
       shellClassName="fm-backup-shell"
     >
       <form className="fm-backup-form" onSubmit={handleBackup}>
@@ -378,17 +379,14 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                     value={checking ? "Checking…" : status?.status_text ?? "File Open & Not Ready"}
                     className={status?.ready ? "fm-status-ready" : "fm-status-not-ready"}
                   />
-                  <button
-                    type="button"
+                  <ThreeModeIconButton
                     id="refreshStatus"
-                    className="fm-icon-btn"
+                    family="refresh"
                     title="Refresh status and mounted drives"
-                    aria-label="Refresh software and data status"
+                    ariaLabel="Refresh software and data status"
                     disabled={checking || busy}
                     onClick={handleStatusRefresh}
-                  >
-                    <RotateCw size={15} aria-hidden="true" />
-                  </button>
+                  />
                 </div>
               </div>
             </section>
@@ -429,17 +427,14 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                 <label htmlFor="destination">Backup Destination</label>
                 <input id="destination" type="text" readOnly value={directory} title={directory} />
                 <div className="fm-field-actions">
-                  <button
-                    type="button"
+                  <ThreeModeIconButton
                     id="openFolder"
-                    className="fm-icon-btn"
+                    family="browse"
                     title="Open backup destination"
-                    aria-label="Open backup destination"
+                    ariaLabel="Open backup destination"
                     disabled={!directory || busy || openingFolder}
                     onClick={handleOpenFolder}
-                  >
-                    <Folder size={15} aria-hidden="true" />
-                  </button>
+                  />
                 </div>
               </div>
 
@@ -451,17 +446,15 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                     className={`fm-copy-hint${copyEnabled ? " is-ready" : ""}`}
                     title={copyHint}
                   >
-                    <button
-                      type="button"
+                    <ThreeModeIconButton
                       id="copyName"
-                      className="fm-icon-btn"
+                      family="copy"
                       disabled={!copyEnabled}
+                      active={isCopyChecked}
                       title={copyHint}
-                      aria-label={copyHint}
+                      ariaLabel={copyHint}
                       onClick={handleCopyFile}
-                    >
-                      {isCopyChecked ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                    </button>
+                    />
                   </span>
                 </div>
               </div>
@@ -488,17 +481,14 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
             <section className="fm-backup-card" aria-labelledby="historyTitle">
               <div className="fm-backup-card-head">
                 <span className="fm-backup-card-title" id="historyTitle">Backup History</span>
-                <button
-                  type="button"
+                <ThreeModeIconButton
                   id="historyRefresh"
-                  className="fm-icon-btn"
+                  family="refresh"
                   title="Refresh backup history"
-                  aria-label="Refresh backup history"
+                  ariaLabel="Refresh backup history"
                   disabled={busy || checking || (!isAllData && !code)}
                   onClick={handleHistoryRefresh}
-                >
-                  <RotateCw size={15} aria-hidden="true" />
-                </button>
+                />
               </div>
               <div className="fm-history-list" role="region" aria-label="Backup history">
                 <table className="fm-history-grid" aria-label="Backup History">

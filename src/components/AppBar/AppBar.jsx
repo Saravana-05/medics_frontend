@@ -69,7 +69,7 @@ export default function AppBar({ user, onLogout, savedMessage, actionsOnly = fal
           {/* ── Right: Actions ──────────────────────────────────────────── */}
           <div className="flex items-center gap-2">
             {/* ── Doctor Section ── */}
-            {book && <span className="text-sm text-white">{book.company_name} ({book.financial_year})</span>}
+            {!actionsOnly && book && <span className="text-sm text-white">{book.company_name} ({book.financial_year})</span>}
             <div ref={doctorSectionRef} className="relative">
               <div 
                 className="flex items-center gap-1 cursor-pointer"

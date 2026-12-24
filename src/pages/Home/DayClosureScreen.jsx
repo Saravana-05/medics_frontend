@@ -1,10 +1,10 @@
 import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
 import { openBook, readActiveBook } from "../../services/bookService";
 import { restoreRequest } from "../../services/restoreService";
 import FileManagementShell from "./FileManagementShell";
+import ThreeModeIconButton from "./ThreeModeIconButton";
 import "./dayClosure.css";
 
 const TRANSACTED = 'Transaction has been made for the current Shift/Date. Cannot opt "Previous" at this level.';
@@ -209,17 +209,13 @@ export default function DayClosureScreen({ onDismiss }) {
 
   return <FileManagementShell title="Day Closure" shellClassName="day-closure-shell"
     subtitle={state ? state.company_name + " (" + displayYear(state.financial_year) + ")" : book ? book.company_name + " (" + displayYear(book.financial_year) + ")" : "Open a book first."}
+    onClose={onDismiss} closeDisabled={busy}
     headerAction={
       /* START: DAY_CLOSURE_SETTINGS_REMOVABLE */
       <div className="header-controls">
-        <button type="button" className="dc-settings-gear" title="Settings" aria-label="Settings" disabled={!state || busy} onClick={openSettings}>
-          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 2h2l.6 2.5a8.2 8.2 0 0 1 1.8 1l2.5-.8 1.9 1.9-.8 2.5a8.2 8.2 0 0 1 1 1.8l2.3.6v2.6l-2.3.6a8.2 8.2 0 0 1-1 1.8l.8 2.5-1.9 1.9-2.5-.8a8.2 8.2 0 0 1-1.8 1L14 23h-2.6l-.6-2.4a8.2 8.2 0 0 1-1.8-1l-2.5.8-1.9-1.9.8-2.5a8.2 8.2 0 0 1-1-1.8L2 13.6V11l2.4-.6a8.2 8.2 0 0 1 1-1.8l-.8-2.5 1.9-1.9 2.5.8a8.2 8.2 0 0 1 1.8-1L11.4 2Z" transform="translate(-.6 -.5)" />
-            <circle cx="12" cy="12" r="3.7" />
-          </svg>
-        </button>
+        <ThreeModeIconButton family="options" title="Settings" ariaLabel="Settings"
+          disabled={!state || busy} onClick={openSettings} />
         {/* END: DAY_CLOSURE_SETTINGS_REMOVABLE */}
-        <button type="button" className="dc-tile dc-blue" disabled={busy} title="Close" aria-label="Close" onClick={onDismiss}><X size={18}/></button>
         {/* START: DAY_CLOSURE_SETTINGS_REMOVABLE */}
       </div>
       /* END: DAY_CLOSURE_SETTINGS_REMOVABLE */
@@ -247,8 +243,9 @@ export default function DayClosureScreen({ onDismiss }) {
         </section><ShiftTrack state={state}/></>}
       </div>
       <footer className="fm-footer dc-footer">
-        <button type="button" className="dc-tile dc-previous" id="previous" title={previousLabel + (previousReason ? " — " + previousReason : "")} aria-label={previousLabel}
-          disabled={!unlocked || busy || state.transacted || !state.previous_allowed} onClick={() => operate("previous")}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.1 8M4 4v6h6M12 8v5l3 2"/></svg></button>
+        <ThreeModeIconButton id="previous" family="previous" title={previousLabel + (previousReason ? " — " + previousReason : "")}
+          ariaLabel={previousLabel} disabled={!unlocked || busy || state.transacted || !state.previous_allowed}
+          onClick={() => operate("previous")} />
         <div className="dc-footer-info"><div className="dc-notice"><strong>Please ensure backup.</strong> Keep a recent backup of your data before proceeding with closure.</div>
           <p id="message" hidden={!footerMessage} className={failed || state?.transacted ? "dc-error" : ""} role="status">{footerMessage}</p></div>
         <button id="next" type="button" className="fm-button primary" disabled={!unlocked || busy} onClick={() => operate("next")}>{nextLabel}</button>

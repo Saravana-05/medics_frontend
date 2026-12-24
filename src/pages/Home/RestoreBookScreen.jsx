@@ -1,6 +1,6 @@
-import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
-import { Folder, RotateCw, X, List } from "lucide-react";
+import ThreeModeIconButton from "./ThreeModeIconButton";
 import { getBackupDrives, readActiveBook } from "../../services/bookService";
 import { restoreRequest } from "../../services/restoreService";
 import FileManagementShell from "./FileManagementShell";
@@ -175,6 +175,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   }
 
   function switchList(nextMode, nextDrive = drive) {
+    if (creating && (!token || busy)) return;
     setMode(nextMode);
     const cached = listCache.current.get(nextDrive + ":" + nextMode);
     if (!cached) { clearList(); return; }
@@ -195,6 +196,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   }
 
   async function browse() {
+    if (creating && (!token || busy)) return;
     setBusy(true);
     try {
       if (creating && serverMode) {
@@ -269,7 +271,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
 
   const close = () => setDialog({ title: "Close Restore", text: "Close this restore screen?", label: "Close", action: onDismiss });
   const moveCursor = event => {
-    if (!rows.length || busy || !["ArrowUp", "ArrowDown", "Home", "End", "Enter", " "].includes(event.key)) return;
+    if ((creating && !token) || !rows.length || busy || !["ArrowUp", "ArrowDown", "Home", "End", "Enter", " "].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "Enter" || event.key === " ") {
       if (cursor >= 0) setPicked(rows[cursor].exists_live || picked === cursor ? -1 : cursor);
@@ -279,11 +281,11 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       : Math.max(0, Math.min(rows.length - 1, previous + (event.key === "ArrowUp" ? -1 : 1))));
   };
 
-  return <FileManagementShell shellClassName={creating ? "restore-shell restore-create" : "restore-shell restore-current"} titleBarName={creating ? "E-Medic" : active?.company_name}
+  return <FileManagementShell shellClassName={creating ? "restore-shell restore-create" : "restore-shell restore-current"}
     title={creating ? "Restore Data By Creating Book" : "Restore Current-Year Data"}
     subtitle={creating ? "Create a Business Financial Year Book and restore its data from backup"
       : active ? active.company_name + " (" + active.financial_year + ")" : "Open a book first."}
-    headerAction={<button id="close" type="button" className="fm-button primary close-icon" disabled={busy || (!creating && !token)} onClick={close} title="Close" aria-label="Close"><X size={17} /></button>}>
+    onClose={close} closeDisabled={busy || (!creating && !token)} closeId="close">
     <div className="fm-form">
       <div className="fm-body restore-body">
         <div className="restore-gate">
@@ -295,17 +297,39 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
                   value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
                   onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
                 <button type="button" disabled={Boolean(token) || busy} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
-              </div></div><SuperPasswordButton validated={Boolean(token)} disabled={busy}/></div>
+              </div></div><ThreeModeIconButton
+                type="submit"
+                family="go"
+                disabled={!password.trim() || busy || Boolean(token)}
+                title={token ? "Super Password validated" : "Validate Super Password"}
+                ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
+                onClick={event => {
+                  if (!password.trim()) {
+                    event.preventDefault();
+                    passwordInput.current?.focus();
+                  }
+                }}
+              /></div>
             </form>
             <div className="restore-status"><label htmlFor="status">Software and Data Status</label>
               <span className="fm-inline"><input id="status" readOnly className={ready ? "fm-ready" : "fm-not-ready"}
                 value={ready ? "File Closed & Ready" : "File Open & Not Ready"} />
-                <button id="check" type="button" className="fm-button primary" aria-label="Refresh status" disabled={!token || busy} onClick={refreshStatus}><RotateCw size={15} /></button>
+                <ThreeModeIconButton
+                  id="check"
+                  family="refresh"
+                  title="Refresh status"
+                  ariaLabel="Refresh status"
+                  disabled={!token || busy}
+                  onClick={refreshStatus}
+                />
               </span>
             </div>
           </div>
           <label className="restore-pad">{serverMode ? "Storage" : "Select the Drive"}
-            <select id="drive" ref={driveInput} value={drive} disabled={!token || busy} onChange={event => {
+            <select id="drive" ref={driveInput} value={drive} disabled={!token || busy}
+              style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
+              onChange={event => {
+              if (creating && (!token || busy)) return;
               const value = event.target.value;
               if (creating) { setDrive(value); switchList(mode, value); }
               else { setDrive(value); selectCurrent(rows.findIndex(row => row.drive === value)); }
@@ -319,6 +343,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
           <section className="restore-list">
             <div className="restore-list-top">
               <div className="restore-tabs" role="tablist" aria-label="Backup mode" ref={tabs} onKeyDown={event => {
+                if (!token || busy) return;
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
                 const next = event.key === "Home" ? "all" : event.key === "End" ? "year" : mode === "all" ? "year" : "all";
@@ -326,27 +351,45 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
                 tabs.current.querySelector('[data-mode="' + next + '"]').focus();
               }}>
                 {Object.entries(MODE_NAMES).map(([value, label]) => <button key={value} data-mode={value} role="tab" aria-selected={mode === value}
-                  className="fm-button" disabled={!token || busy} tabIndex={mode === value ? 0 : -1}
-                  onClick={() => { if (mode !== value) switchList(value); }}>{label}</button>)}
+                  className="fm-button" disabled={!token || busy} tabIndex={token && !busy && mode === value ? 0 : -1}
+                  style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
+                  onClick={() => { if (!token || busy) return; if (mode !== value) switchList(value); }}>{label}</button>)}
               </div>
-              <div className="fm-inline restore-list-actions"><button type="button" className="fm-button primary" disabled={busy} onClick={() => enter(true)} title="Show List" aria-label="Show List"><List size={17} /></button>
-                <button type="button" className="fm-button primary" disabled={!token || busy} onClick={browse} title="Browse" aria-label="Browse"><Folder size={17} /></button></div>
+              <div className="fm-inline restore-list-actions"><ThreeModeIconButton
+                family="list"
+                disabled={!token || busy}
+                active={scanned && !browsed}
+                onClick={() => { if (token && !busy) enter(true); }}
+                title="Show List"
+                ariaLabel="Show List"
+              />
+                <ThreeModeIconButton
+                  family="browse"
+                  disabled={!token || busy}
+                  active={browsed}
+                  onClick={() => { if (token && !busy) browse(); }}
+                  title="Browse"
+                  ariaLabel="Browse"
+                /></div>
             </div>
-            <div className="restore-table" tabIndex={0} onKeyDown={moveCursor}>
+            <div className="restore-table" tabIndex={token && !busy ? 0 : -1}
+              style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined} onKeyDown={moveCursor}>
               <table><colgroup>{["48px", "44px", "", "108px", "43px", "112px", "134px"].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
                 <thead><tr>{["Select", "S.No", "Business Name", "Financial Year", "Drive", "Filename", "Backup Date-Time"].map(label => <th key={label}>{label}</th>)}</tr></thead>
                 <tbody>{rows.map((row, index) => <tr key={row.full_path + row.book_code} ref={cursor === index ? cursorRow : null} title={row.exists_live ? EXISTS : undefined}
                   className={[row.exists_live && "restored", cursor === index && "cursor", picked === index && "picked"].filter(Boolean).join(" ")}
+                  style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
                   aria-selected={picked === index}
                   onClick={() => {
-                    if (busy) return;
+                    if (!token || busy) return;
                     setCursor(index);
                     // Row click moves the cursor; the checkbox selects the restore target.
                   }}>
                   <td><input type="checkbox" aria-label={"Select " + row.company_name + " " + row.financial_year} checked={picked === index}
-                    disabled={busy || row.exists_live || (picked !== -1 && picked !== index)}
+                    disabled={!token || busy || row.exists_live || (picked !== -1 && picked !== index)}
+                    style={!token || busy || row.exists_live || (picked !== -1 && picked !== index) ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
                     onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
-                    onChange={event => { setPicked(event.target.checked ? index : -1); setCursor(index); }} /></td>
+                    onChange={event => { if (!token || busy) return; setPicked(event.target.checked ? index : -1); setCursor(index); }} /></td>
                   <td>{index + 1}</td><td className="business-name">{row.company_name}</td><td>{row.financial_year}</td>
                   <td>{row.drive === "SERVER" ? "Server" : row.drive + ":"}</td><td>{row.file_name}</td><td>{formatDate(row.modified_at)}</td>
                 </tr>)}</tbody>
@@ -359,20 +402,22 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
             <label className="restore-source-row">Backup Data Location<input readOnly value={destination ? (browsed ? "Selected file: " : "") + destination : ""} /></label>
             <div className="restore-message-row"><h2>Message</h2><p id="message" className={"restore-" + message.tone} role="status">{message.text}</p></div>
           </section>
-        </> : <fieldset id="restoreControls" disabled={!token || busy}>
+        </> : <fieldset id="restoreControls" disabled={!token || busy} style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}>
           <section className="restore-box"><h2>Restore Details</h2><div className="restore-details">
             <label>Restore from Backup Location<span className="fm-inline"><input id="dest" readOnly value={destination} />
-              <button id="browse" type="button" className="fm-button primary" disabled={!destination} aria-label="Open backup folder" onClick={browse}><Folder size={14} /></button>
+              <ThreeModeIconButton id="browse" family="browse" disabled={!token || busy || !destination}
+                title="Open backup folder" ariaLabel="Open backup folder" onClick={browse} />
             </span></label>
             <label>Restore Backup File<input id="file" readOnly value={selected?.file_name ?? ""} /></label>
             <label>Restore Date-Time<input readOnly value={formatDate(clock)} /></label>
             <label>Restore User<input readOnly value="Admin" /></label>
           </div></section>
           <div className="fm-two restore-lower">
-            <section className="restore-box"><h2>Backup History <button type="button" className="fm-button primary" aria-label="Refresh backup history" onClick={() => {
+            <section className="restore-box"><h2>Backup History <ThreeModeIconButton family="refresh" disabled={!token || busy}
+              title="Refresh backup history" ariaLabel="Refresh backup history" onClick={() => {
               setBusy(true);
               scanCurrent().catch(error => report(error.message, "error")).finally(() => setBusy(false));
-            }}><RotateCw size={15} /></button></h2>
+            }} /></h2>
               <div className="restore-table"><table><thead><tr>{["No.", "Date-Time", "Drive", "Status"].map(label => <th key={label}>{label}</th>)}</tr></thead>
                 <tbody>{rows.map((row, index) => <tr key={row.full_path} tabIndex={token && !busy ? 0 : -1} className={picked === index ? "selected" : ""}
                   onClick={() => { if (token && !busy) selectCurrent(index); }} onKeyDown={event => {
@@ -389,7 +434,9 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       <footer className="fm-footer">
         {creating ? <span className="restore-target-label">Selected for Restore: <span id="restoreTarget">{selected ? selected.company_name + " — " + selected.financial_year : "No book selected"}</span></span>
           : null}
-        <button id="restore" type="button" className="fm-button primary" disabled={!token || !ready || busy || !selected} onClick={confirmRestore}>Restore</button>
+        <button id="restore" type="button" className="fm-button primary" disabled={!token || !ready || busy || !selected}
+          style={!token || !ready || busy || !selected ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
+          onClick={confirmRestore}>Restore</button>
       </footer>
     </div>
     {dialog && <Confirm dialog={dialog} dismiss={() => setDialog(null)} />}

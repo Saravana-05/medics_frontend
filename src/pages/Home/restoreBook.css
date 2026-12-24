@@ -1,10 +1,6 @@
 .fm-page:has(.restore-shell) {
   background:#e5e5e5; color:#263536; font-family:Inter,Arial,sans-serif;
 }
-.fm-page:has(.restore-shell) .fm-title-strip { height:30px; background:#080b0b; color:#20d5d0; font-weight:600; }
-.fm-page:has(.restore-shell) .fm-brand { background:#454545; gap:14px; }
-.fm-page:has(.restore-shell) .fm-brand strong { color:#f2c65f; font-weight:600; }
-.fm-page:has(.restore-shell) .fm-brand em { color:#ec6e6b; }
 .fm-page:has(.restore-shell) .fm-workspace { padding:21px 26px 20px; background:none; }
 .fm-surface:has(.restore-shell) {
   padding:20px; background:linear-gradient(160deg,#5dc7c4,#50bcb8 48%,#309895); box-shadow:0 5px 16px #0002;

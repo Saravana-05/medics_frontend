@@ -55,7 +55,7 @@ export default function CompanyBooks({ onDismiss, destination } = {}) {
   }
 
   return <FileManagementShell title="Open Books" subtitle="Select a book and financial period."
-    headerAction={<input aria-label="Search business names" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />}>
+    onClose={dismiss} headerAction={<input aria-label="Search business names" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />}>
     <form className="fm-form fm-open-screen" onSubmit={submit}>
       <div className="fm-body">
         <div className="fm-two fm-open-columns">
@@ -79,7 +79,7 @@ export default function CompanyBooks({ onDismiss, destination } = {}) {
         </div>
         {error && <p className="fm-error" role="alert">{error}</p>}
       </div>
-      <footer className="fm-footer"><button type="button" className="fm-button" onClick={dismiss}>Close</button><button className="fm-button primary" disabled={busy || !selected}>Open Book</button></footer>
+      <footer className="fm-footer" style={{ justifyContent: "flex-end" }}><button className="fm-button primary" disabled={busy || !selected}>Open Book</button></footer>
     </form>
   </FileManagementShell>;
 }

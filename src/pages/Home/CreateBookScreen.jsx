@@ -1,4 +1,5 @@
-import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import ThreeModeIconButton from "./ThreeModeIconButton";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
@@ -33,6 +34,7 @@ export default function CreateBookScreen({ onDismiss } = {}) {
   const [created, setCreated] = useState("");
   const [users, setUsers] = useState([]);
   const name = useRef(null);
+  const passwordInput = useRef(null);
   const last = periodEnd(first);
   const minStart = first && first > iso(today.getFullYear(), 1, 1) ? first : iso(today.getFullYear(), 1, 1);
   const validDates = [];
@@ -107,24 +109,38 @@ export default function CreateBookScreen({ onDismiss } = {}) {
     }
   }
 
-  return <FileManagementShell title="Create a New Book" subtitle="Set up a new book with financial period">
+  return <FileManagementShell title="Create a New Book" subtitle="Set up a new book with financial period"
+    onClose={onDismiss ?? (() => navigate("/main-menu-2"))} closeDisabled={busy}>
     <div className="fm-form fm-create-screen">
       <div className="fm-body">
         <form className="fm-password-row" onSubmit={validate}>
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="book-super-password">Super Password</label>
           <div className="fm-password-control">
-            <input id="book-super-password" onKeyDown={submitSuperPasswordOnEnter} type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
+            <input id="book-super-password" ref={passwordInput} onKeyDown={submitSuperPasswordOnEnter} type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
               aria-describedby="book-password-hint" value={password} readOnly={checking || busy}
               onChange={event => { setPassword(event.target.value); setValid(false); setHint(""); }} />
             <button type="button" onClick={() => setShow(value => !value)}
               aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button>
-          </div></div><SuperPasswordButton validated={valid} disabled={checking || busy}/></div>
+          </div></div><ThreeModeIconButton
+            type="submit"
+            family="go"
+            disabled={!password.trim() || checking || busy || valid}
+            title={valid ? "Super Password validated" : "Validate Super Password"}
+            ariaLabel={valid ? "Super Password validated" : "Validate Super Password"}
+            onClick={event => {
+              if (!password.trim()) {
+                event.preventDefault();
+                passwordInput.current?.focus();
+              }
+            }}
+          /></div>
           <span id="book-password-hint" role="status" className={hint && !valid ? "fm-error" : "fm-ok"}>
             {hint || "Can proceed only with valid password"}
           </span>
         </form>
         <form id="create-book-form" autoComplete="off" onSubmit={submit}>
-          <fieldset disabled={!valid || busy || Boolean(created)} className={"fm-create-fields" + (valid ? "" : " fm-content-locked")}>
+          <fieldset disabled={!valid || busy || Boolean(created)} className={"fm-create-fields" + (valid ? "" : " fm-content-locked")}
+            style={!valid || busy || Boolean(created) ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}>
             <section className="fm-block"><h2>Hospital &amp; Financial Period</h2>
               <label>Hospital Name<input ref={name} name="company" maxLength={50} required autoComplete="off" /></label>
               <div className="fm-three">
@@ -183,9 +199,9 @@ export default function CreateBookScreen({ onDismiss } = {}) {
         {error && <p className="fm-error" role="alert">{error}</p>}
         {created && <p className="fm-ok" role="status">Book {created} is available in Open Books.</p>}
       </div>
-      <footer className="fm-footer">
-        <button type="button" className="fm-button" disabled={busy} onClick={onDismiss ?? (() => navigate("/main-menu-2"))}>Close</button>
-        <button form="create-book-form" type="submit" className="fm-button primary" disabled={!valid || busy || Boolean(created)}>Create Book</button>
+      <footer className="fm-footer" style={{ justifyContent: "flex-end" }}>
+        <button form="create-book-form" type="submit" className="fm-button primary" disabled={!valid || busy || Boolean(created)}
+          style={!valid || busy || Boolean(created) ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}>Create Book</button>
       </footer>
     </div>
   </FileManagementShell>;

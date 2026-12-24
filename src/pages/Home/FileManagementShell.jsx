@@ -11,7 +11,7 @@ export function sessionName() {
   }
 }
 
-export default function FileManagementShell({ title, subtitle, isolatedWorkspace = false, workspaceOnly = false, onMainMenu, headerAction, titleBarName, titleText, credentialBrandTagline = false, shellClassName = "", children }) {
+export default function FileManagementShell({ title, subtitle, isolatedWorkspace = false, workspaceOnly = false, onMainMenu, onClose, closeDisabled, closeId, headerAction, titleBarName, titleText, credentialBrandTagline = false, shellClassName = "", children }) {
   const page = useRef(null);
   const [error, setError] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(
@@ -44,8 +44,9 @@ export default function FileManagementShell({ title, subtitle, isolatedWorkspace
       setError("Fullscreen is unavailable.");
     }
   }
-  return (
-    <main ref={page} className={isolatedWorkspace ? "h-dvh flex flex-col" : "fm-page"}>
+  const close = onClose ?? onMainMenu;
+  const header = (
+    <>
       <div className="fm-title-strip">
         <span>{titleText ?? `Trident Skiode${(titleBarName ?? book?.company_name) ? ": " + (titleBarName ?? book.company_name) : ""}`}</span>
         <button
@@ -58,13 +59,21 @@ export default function FileManagementShell({ title, subtitle, isolatedWorkspace
           ⛶
         </button>
       </div>
-      <div className="fm-brand">{onMainMenu ? (
-        <button type="button" className="fm-menu-link" onClick={onMainMenu} title="Main Menu" aria-label="Main Menu">
-          <strong>E-Medic</strong>
-        </button>
-      ) : <strong>E-Medic</strong>}<span className={credentialBrandTagline ? "credentials-brand-tagline" : undefined}>... <em>for</em> Doctor's Desk</span>
+      <div className="fm-brand" style={close ? { cursor: "default" } : undefined}>
+        <strong>E-Medic</strong><span className={credentialBrandTagline || close ? "credentials-brand-tagline" : undefined}>... <em>for</em> Doctor's Desk</span>
         {workspaceOnly && headerAction}
+        {close && <button type="button" id={closeId} className="credentials-close" title="Close" aria-label="Close"
+          disabled={closeDisabled} onClick={close}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </button>}
       </div>
+    </>
+  );
+  return (
+    <main ref={page} className={isolatedWorkspace ? "h-dvh flex flex-col" : "fm-page"}>
+      {isolatedWorkspace ? <div className="fm-page" style={{ display: "contents" }}>{header}</div> : header}
       {workspaceOnly ? (
         <>
           {error && <p className="fm-error" role="alert">{error}</p>}
