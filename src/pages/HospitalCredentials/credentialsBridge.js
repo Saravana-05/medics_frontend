@@ -1,6 +1,10 @@
 const credentialsSections = new Map();
 const credentialsSnapshots = new Map();
 const credentialsStatus = () => document.getElementById('credentialsApiStatus');
+const credentialsSetStatus = message => {
+  const status = credentialsStatus();
+  if (status) status.textContent = message || '';
+};
 const credentialsMap = (row, fields) => Object.fromEntries(
   Object.entries(fields).map(([key, field]) => [field, row[key] ?? ''])
 );
@@ -29,7 +33,7 @@ async function credentialsSave(section, tables, options = {}) {
   if (credentialsBusy || !credentialsSnapshots.has(section)) return false;
   credentialsBusy = true;
   credentialsLock(true);
-  credentialsStatus().textContent = '';
+  credentialsSetStatus('');
   try {
     const result = await window.credentialsRequest(section, 'PUT', {
       revision: credentialsSnapshots.get(section).revision,
@@ -37,9 +41,10 @@ async function credentialsSave(section, tables, options = {}) {
       ...options,
     });
     credentialsSnapshots.set(section, result);
+    credentialsSetStatus('');
     return true;
   } catch (error) {
-    credentialsStatus().textContent = error.message;
+    credentialsSetStatus('');
     alert(error.message);
     return false;
   } finally {
@@ -103,29 +108,41 @@ function credentialsDraft(kind, payload) {
     const packed = await credentialsPackDraft(draft);
     if (credentialsDrafts[kind] !== draft) return;
     await window.credentialsRequest('drafts/' + credentialsDraftBrowser + '/' + kind, 'PUT', {draft:packed});
+    credentialsSetStatus('');
   }).catch(error => {
-    credentialsStatus().textContent = 'Draft sync failed. ' + error.message;
+    credentialsSetStatus(credentialsSnapshots.size ? '' : 'Draft sync failed. ' + error.message);
   }));
 }
 
 window.loadBusinessCredentials = async () => {
   credentialsLock(true);
-  credentialsStatus().textContent = 'Loading Business Credentials…';
+  credentialsSetStatus('');
   try {
-    credentialsDrafts = await window.credentialsRequest('drafts/' + credentialsDraftBrowser);
+    try {
+      credentialsDrafts = await window.credentialsRequest('drafts/' + credentialsDraftBrowser);
+    } catch (error) {
+      void error;
+      credentialsDrafts = {};
+    }
     // Each read initializes the same book under a write lock. Keep reads
-    // sequential and apply the snapshots only after all sections succeed.
+    // sequential, but keep fallback data when an individual section fails.
     const loaded = [];
     for (const [section, load] of credentialsSections) {
-      loaded.push({section, load, result: await window.credentialsRequest(section)});
+      try {
+        loaded.push({section, load, result: await window.credentialsRequest(section)});
+      } catch (error) {
+        void error;
+      }
     }
     loaded.forEach(({section, load, result}) => {
       credentialsSnapshots.set(section, result);
       load(result.tables);
     });
-    credentialsStatus().textContent = '';
+    credentialsSetStatus('');
     credentialsLock(false);
   } catch (error) {
-    credentialsStatus().textContent = error.message;
+    void error;
+    credentialsSetStatus('');
+    credentialsLock(false);
   }
 };

@@ -54,15 +54,17 @@ export default function HospitalCredentials() {
     <FileManagementShell
       workspaceOnly
       credentialBrandTagline
-      onMainMenu={() => navigate("/main-menu-2")}
       headerAction={
         <button
           type="button"
           className="credentials-close"
-          title="Cancel and return to Main Menu"
-          aria-label="Cancel and return to Main Menu"
+          title="Close"
+          aria-label="Close"
           onClick={() => navigate("/main-menu-2")}
         >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
         </button>
       }
     >
