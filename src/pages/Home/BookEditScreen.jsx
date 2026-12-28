@@ -123,9 +123,16 @@ export default function BookEditScreen({ deleting, onDismiss }) {
       <div className="fm-body">
         <form className="super-password-row fm-block" onSubmit={validate}>
           <div className="super-password-input"><label htmlFor="edit-password">Super Password</label><input id="edit-password" onKeyDown={submitSuperPasswordOnEnter} ref={input} type="password" maxLength={10} autoComplete="off" value={password} disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setMessage(""); }}/></div>
-          <ThreeModeIconButton type="submit" family="go" disabled={!password.trim() || busy || !state || Boolean(token)}
+          <ThreeModeIconButton type="submit" family="go" disabled={busy || !state || Boolean(token)}
             title={token ? "Super Password validated" : "Validate Super Password"}
-            ariaLabel={token ? "Super Password validated" : "Validate Super Password"} />
+            ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
+            onClick={event => {
+              if (password.trim()) return;
+              event.preventDefault();
+              setError(true);
+              setMessage("Invalid Super Password");
+              input.current?.focus();
+            }} />
           <span role="status" className={error ? "fm-error" : "fm-ok"}>{message || (!token ? "Can proceed only with valid password" : "")}</span>
         </form>
         <form id="book-edit-form" onSubmit={act}>

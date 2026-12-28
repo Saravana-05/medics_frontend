@@ -35,7 +35,6 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   const active = readActiveBook();
   const code = active?.book_code;
   const [password, setPassword] = useState("");
-  const [visible, setVisible] = useState(false);
   const [token, setToken] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [drives, setDrives] = useState([]);
@@ -118,7 +117,6 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       const result = await restoreRequest("/authorize", { data: { password } });
       setToken(result.token);
       setPassword("");
-      setVisible(false);
       setInvalid(false);
       focusDrive.current = true;
       report(VALIDATED, "ok");
@@ -153,7 +151,11 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     } finally { setBusy(false); }
   }
 
+  const [refreshing, setRefreshing] = useState(false);
+
   async function refreshStatus() {
+    if (busy) return;
+    setRefreshing(true);
     setBusy(true);
     setReady(false);
     try {
@@ -162,7 +164,10 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       report(result.message, result.ready ? "ok" : "error");
     } catch (error) {
       report(error.message, "error");
-    } finally { setBusy(false); }
+    } finally {
+      setRefreshing(false);
+      setBusy(false);
+    }
   }
 
   function clearList() {
@@ -293,19 +298,19 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
             <form onSubmit={event => { event.preventDefault(); if (!token) enter(); }}>
               <div className="super-password-row"><div className="super-password-input"><label htmlFor="superPassword">Super Password</label>
               <div className="fm-password-control">
-                <input id="superPassword" onKeyDown={submitSuperPasswordOnEnter} ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type={visible ? "text" : "password"}
-                  value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
+                <input id="superPassword" onKeyDown={submitSuperPasswordOnEnter} ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type="password"
+                  style={{ paddingRight: 8 }} value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
                   onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
-                <button type="button" disabled={Boolean(token) || busy} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
               </div></div><ThreeModeIconButton
                 type="submit"
                 family="go"
-                disabled={!password.trim() || busy || Boolean(token)}
+                disabled={busy || Boolean(token)}
                 title={token ? "Super Password validated" : "Validate Super Password"}
                 ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
                 onClick={event => {
                   if (!password.trim()) {
                     event.preventDefault();
+                    setInvalid(true); report(INVALID, "error");
                     passwordInput.current?.focus();
                   }
                 }}
@@ -319,7 +324,8 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
                   family="refresh"
                   title="Refresh status"
                   ariaLabel="Refresh status"
-                  disabled={!token || busy}
+                  disabled={!token || (busy && !refreshing)}
+                  active={refreshing}
                   onClick={refreshStatus}
                 />
               </span>

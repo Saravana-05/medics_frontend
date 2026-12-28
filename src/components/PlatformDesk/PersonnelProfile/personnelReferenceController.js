@@ -127,7 +127,7 @@ export function mountPersonnelReference(root, storage) {
         const [k, l] = fields[i];
         if (id === 'professional' && k === 'Qualified_Discipline') continue;
         if (id === 'professional' && k === 'Work_Status') {
-          html += '<div class="profile-history-actions"><button type="button" id="profileHistoryButton" class="profile-history-trigger" ' + '' + ' title="Open Designation History and Qualification History">+ History</button></div>';
+          html += '<div class="profile-history-actions"><button type="button" id="profileHistoryButton" class="profile-history-trigger" ' + '' + ' data-icon="26_History_1E" title="History" aria-label="History"></button></div>';
         }
         if (id === 'primary' && k === 'Staff_ID' && fields[i + 1]?.[0] === 'Initial') {
           html += '<div class="compact-pair staff-initial-row">' + makeField(k, l) + makeField('Initial', 'Initial') + '</div>';
@@ -217,7 +217,8 @@ export function mountPersonnelReference(root, storage) {
     const photoSource = pic.startsWith('data:image/') ? pic
       : pic && person.Staff_ID ? storage.photoUrl(person.Staff_ID) + '&file=' + encodeURIComponent(pic) : '';
     $('portrait').innerHTML = photoSource ? `<img alt="Personnel photo" src="${safe(photoSource)}">` : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="31" r="18"/><path d="M15 91c0-25 16-37 35-37s35 12 35 37"/></svg>';
-    $('upload').disabled = $('shootPhoto').disabled = $('clearPhoto').disabled = mode === 'view';
+    $('upload').disabled = $('shootPhoto').disabled = mode === 'view';
+    $('clearPhoto').disabled = mode === 'view' || !pic;
     updateProfileIdentity();
   }
   function renderList() {
@@ -231,10 +232,7 @@ export function mountPersonnelReference(root, storage) {
   function renderBase() {
     renderList();
     renderFields();
-    $('new').disabled = $('modify').disabled = $('delete').disabled = mode !== 'view';
-    $('select').disabled = mode !== 'view';
-    $('save').disabled = $('cancel').disabled = mode === 'view';
-    $('staff').disabled = mode !== 'view';
+
   }
   function start(kind) {
     if (mode !== 'view') return;
@@ -491,7 +489,7 @@ export function mountPersonnelReference(root, storage) {
       byId('gridThead').innerHTML = '<tr><th>S.No.</th>' + columns.map(f => `<th title="${htmlSafe(f)}">${htmlSafe(captions[f] || f.replaceAll('_', ' '))}</th>`).join('') + '</tr>';
       byId('gridTbody').innerHTML = rows.length ? rows.map((r, i) => `<tr data-staff-id="${htmlSafe(r.Staff_ID)}" class="${r.Staff_ID === selected ? 'selected' : ''} ${r.Profile_Status === 'Inactive & Hidden' ? 'inactive-staff' : ''}"><td>${i + 1}</td>${columns.map(f => `<td title="${htmlSafe(r[f])}">${htmlSafe(r[f] || '<None>')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${columns.length + 1}" style="text-align:center;padding:20px">No matching personnel records</td></tr>`;
       byId('gridTbody').querySelectorAll('tr[data-staff-id]').forEach(tr => tr.onclick = () => {
-        if (mode !== 'view') {
+        if (mode !== 'view' || byId('grid-panel').inert) {
           msg('Save or Cancel the current Personnel Profile changes before selecting another record.');
           return;
         }
@@ -888,12 +886,6 @@ export function mountPersonnelReference(root, storage) {
         if (historyEditing !== type) displayHistoryForm(type, chosen);
         historyActionState(type);
       }
-      $h('new').disabled = mode !== 'view' || !!historyEditing;
-      $h('modify').disabled = mode !== 'view' || !!historyEditing;
-      $h('delete').disabled = mode !== 'view' || !!historyEditing;
-      $h('select').disabled = mode !== 'view' || !!historyEditing;
-      $h('staff').disabled = mode !== 'view' || !!historyEditing;
-      for (const id of ['designationNew', 'qualificationNew']) $h(id).disabled = mode !== 'view' || !!historyEditing || optionsEditing || !current();
       updateOptionsEditingUI();
     }
     function updateSuggestions() {
@@ -1076,28 +1068,62 @@ export function mountPersonnelReference(root, storage) {
         const parts = splitAssignment(pr[k]);
         return `<div class="extra-assignment-row"><label title="${eh(lab)}">${eh(lab)}</label>${[1, 2].map(i => {
           const selectedValue = parts[i] || '<None>';
-          return `<select data-work-key="${eh(k)}" data-work-index="${i}" aria-label="${eh(lab)} Option-${i + 1}" ${!optionsEditing && mode === 'view' ? 'disabled' : ''}>${assignmentChoices(k, pr[k]).replace('value="' + eh(selectedValue) + '"', 'value="' + eh(selectedValue) + '" selected')}</select>`;
+          return `<select data-work-key="${eh(k)}" data-work-index="${i}" aria-label="${eh(lab)} Option-${i + 1}" ${optionsEditing ? '' : 'disabled'}>${assignmentChoices(k, pr[k]).replace('value="' + eh(selectedValue) + '"', 'value="' + eh(selectedValue) + '" selected')}</select>`;
         }).join('')}</div>`;
       }).join('');
     }
     renderExtraAssignments = renderAssignmentOptions;
     function updateOptionsEditingUI() {
-      const trigger = $h('assignmentOptionsNew');
-      if (!trigger) return;
-      trigger.hidden = optionsEditing;
-      trigger.disabled = mode !== 'view' || !!historyEditing || !current();
       $h('assignmentOptionsActions').hidden = !optionsEditing;
       root.querySelector('#history-panel .history-assignment').classList.toggle('options-editing', optionsEditing);
-      if (optionsEditing) {
-        // Stop changes of personnel or conflicting CRUD/history operations while the
-        // dedicated Option-2/3 draft is open. Unlock on Save / Cancel.
-        for (const id of ['new', 'modify', 'delete', 'select', 'staff', 'search', 'personnelSearchButton']) {
-          const e = $h(id);
-          if (e) e.disabled = true;
-        }
-        root.querySelectorAll('#professional .professional-add-history').forEach(e => e.disabled = true);
+      syncPanelLocks();
+    }
+    function syncPanelLocks() {
+      const editingProfile = mode !== 'view';
+      const editingHistory = Boolean(historyEditing || optionsEditing);
+      const locked = editingProfile || editingHistory;
+      const hasRecord = Boolean(current());
+      const canBrowseHistory = !locked && hasRecord;
+
+      $h('personnel-panel').inert = editingHistory;
+      $h('history-panel').inert = editingProfile || !hasRecord;
+      const grid = $h('grid-panel');
+      grid.inert = locked;
+      grid.querySelectorAll('button, input, select').forEach(control => control.disabled = locked);
+      for (const id of ['select', 'staff', 'search', 'personnelSearchButton', 'flipGrid']) {
+        $h(id).disabled = locked;
       }
-      $h('grid-panel').inert = optionsEditing;
+      for (const id of ['flipHistory', 'assignmentOptionsNew', 'profileHistoryButton', 'delete']) {
+        $h(id).disabled = !canBrowseHistory;
+      }
+      $h('new').disabled = locked && mode !== 'new';
+      $h('modify').disabled = !hasRecord || (locked && mode !== 'edit');
+      $h('new').setAttribute('aria-pressed', String(mode === 'new'));
+      $h('modify').setAttribute('aria-pressed', String(mode === 'edit'));
+      $h('save').disabled = $h('cancel').disabled = !editingProfile;
+
+      for (const tab of historyTabButtons) {
+        tab.disabled = !canBrowseHistory && !(editingHistory && tab.getAttribute('aria-selected') === 'true');
+      }
+      for (const type of ['Designation', 'Qualification']) {
+        const prefix = type.toLowerCase();
+        const editing = historyEditing === type;
+        const adding = editing && v29EditAction === 'new';
+        const modifying = editing && v29EditAction === 'modify';
+        const row = canBrowseHistory && chooseHistory(type);
+        const cfg = CONFIG[type];
+        $h(prefix + 'New').disabled = !(canBrowseHistory || adding);
+        $h(prefix + 'Modify').disabled = !(row || modifying);
+        $h(prefix + 'Delete').disabled = !row;
+        $h(prefix + 'New').setAttribute('aria-pressed', String(adding));
+        $h(prefix + 'Modify').setAttribute('aria-pressed', String(modifying));
+        $h(cfg.save).disabled = $h(cfg.cancel).disabled = !editing;
+        $h(cfg.tbody).inert = !canBrowseHistory;
+        const doc = type === 'Designation' ? 'Appointment_Doc' : 'Qualified_Doc';
+        const filename = editing ? $h(type === 'Designation' ? 'dhDoc' : 'qhQualifiedDoc').value : row?.[doc];
+        $h(type === 'Designation' ? 'dhPdfPreview' : 'qhPdfPreview').disabled = !filename || filename === '<None>';
+      }
+      $h('assignmentOptionsSave').disabled = $h('assignmentOptionsCancel').disabled = !optionsEditing;
     }
     function startOptionsEditing() {
       if (optionsEditing) return;
@@ -1282,7 +1308,7 @@ export function mountPersonnelReference(root, storage) {
       }
       $h(cfg.tbody).addEventListener('click', e => {
         const row = e.target.closest('tr[data-hid]');
-        if (!row || historyEditing) return;
+        if (!row || mode !== 'view' || historyEditing || optionsEditing) return;
         selectedHistory[type] = row.dataset.hid;
         renderHistoryPanel();
       });
@@ -1347,6 +1373,7 @@ export function mountPersonnelReference(root, storage) {
     renderFields = function () {
       oldRenderFields();
       renderAssignmentOptions();
+      syncPanelLocks();
     };
     // A dated entry is authoritative for Designation / Qualification when one exists.
     // Personnel without historical records retain their existing seed profile value.
@@ -1458,31 +1485,8 @@ export function mountPersonnelReference(root, storage) {
       v29Recalculate();
       render();
     }
-    const v29OldRenderHistory = renderHistoryPanel;
-    renderHistoryPanel = function () {
-      v29OldRenderHistory();
-      const sid = v29StaffId();
-      for (const type of ['Designation', 'Qualification']) {
-        const prefix = type.toLowerCase();
-        const isEditing = historyEditing === type;
-        const count = v29Rows(type).length;
-        $h(prefix + 'New').disabled = !!historyEditing || optionsEditing || !sid;
-        $h(prefix + 'Modify').disabled = !!historyEditing || optionsEditing || !count;
-        $h(prefix + 'Delete').disabled = !!historyEditing || optionsEditing || count <= 1;
-        $h(CONFIG[type].save).hidden = !isEditing;
-        $h(CONFIG[type].cancel).hidden = !isEditing;
-      }
-      if (historyEditing) {
-        $h('save').disabled = true;
-        $h('modify').disabled = true;
-        $h('new').disabled = true;
-      }
-      // Never disable the parent Cancel action: it discards the entire pending transaction.
-      if (mode !== 'view') $h('cancel').disabled = false;
-    };
-    // New history record is editable in both a pending Profile transaction and View mode.
     startNewHistory = function (type) {
-      if (historyEditing || optionsEditing) {
+      if (mode !== 'view' || historyEditing || optionsEditing) {
         msg('Finish the current entry first.');
         return;
       }
@@ -1517,7 +1521,7 @@ export function mountPersonnelReference(root, storage) {
       msg('Enter history information. <None> can be saved temporarily; unverified dates may remain blank.');
     };
     function v29BeginModify(type) {
-      if (historyEditing || optionsEditing) return;
+      if (mode !== 'view' || historyEditing || optionsEditing) return;
       v34ForgetPick(type);
       const row = chooseHistory(type);
       if (!row) return;
@@ -1619,11 +1623,6 @@ export function mountPersonnelReference(root, storage) {
     saveQualificationHistory = () => v29SaveHistory('Qualification');
     async function v29DeleteHistory(type) {
       if (historyEditing || optionsEditing) return;
-      const rows = v29Rows(type);
-      if (rows.length <= 1) {
-        msg('At least one ' + type.toLowerCase() + ' history record must remain for each personnel.');
-        return;
-      }
       const selectedRow = chooseHistory(type);
       if (!selectedRow) return;
       const label = selectedRow[type === 'Designation' ? 'Designation' : 'Qualification'];
@@ -1727,10 +1726,6 @@ export function mountPersonnelReference(root, storage) {
       }
       if (!['<None>', 'Active & Visible', 'Inactive & Hidden'].includes(draft.Profile_Status)) {
         msg('Select a valid Profile Status or <None>.');
-        return;
-      }
-      if (!v29RowsForId('Designation', draft.Staff_ID).length || !v29RowsForId('Qualification', draft.Staff_ID).length) {
-        msg('Add at least one Designation History and one Qualification History record using + History before saving Personnel Profile.');
         return;
       }
       v29Derived(draft.Staff_ID, draft);
@@ -1843,6 +1838,7 @@ export function mountPersonnelReference(root, storage) {
     }
     function v34RememberPick(type, file, sid) {
       const hid = historyEditing === type && v29EditAction === 'modify' ? v29EditId : null;
+      $h(type === 'Designation' ? 'dhPdfPreview' : 'qhPdfPreview').disabled = false;
       v34PendingPdf[type] = {
         file,
         staffId: sid,

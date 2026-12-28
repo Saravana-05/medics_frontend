@@ -56,14 +56,14 @@ export default function ThreeModeIconButton({
         borderRadius: 0,
         background: "transparent",
         boxShadow: "none",
-        opacity: disabled ? 0.42 : 1,
-        filter: disabled ? "saturate(0.55) brightness(0.95)" : "none",
+        opacity: 1,
+        filter: "none",
         cursor: disabled ? "not-allowed" : "pointer",
         pointerEvents: disabled ? "none" : "auto",
       }}
     >
       <img
-        src={`/icons/${icon}_${mode} (1).webp`}
+        src={`/icons/${icon}_${mode}.png`}
         alt=""
         width="30"
         height="30"

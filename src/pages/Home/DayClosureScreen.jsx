@@ -1,4 +1,4 @@
-import SuperPasswordButton, { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
+import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
 import { openBook, readActiveBook } from "../../services/bookService";
@@ -226,7 +226,15 @@ export default function DayClosureScreen({ onDismiss }) {
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="closure-password">Super Password</label>
           <input ref={passwordInput} id="closure-password" onKeyDown={submitSuperPasswordOnEnter} type="password" maxLength={10} placeholder="Enter password" autoComplete="off" value={password}
             disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setPasswordStatus(""); }}/></div>
-          <SuperPasswordButton validated={Boolean(token)} disabled={busy}/></div>
+          <ThreeModeIconButton type="submit" family="go" disabled={busy || Boolean(token)}
+            title={token ? "Super Password validated" : "Validate Super Password"}
+            ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
+            onClick={event => {
+              if (password.trim()) return;
+              event.preventDefault();
+              setPasswordStatus("Invalid Super Password");
+              passwordInput.current?.focus();
+            }} /></div>
           <span role="status" className={"dc-password-status" + (token ? " dc-sr-only" : passwordStatus === "Invalid Super Password" ? " dc-error" : "")}>{passwordStatus || "Can proceed only with valid password"}</span>
         </form>}
         <div className="dc-tabs" role="tablist" aria-label="Closure type">

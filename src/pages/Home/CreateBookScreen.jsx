@@ -25,7 +25,6 @@ export default function CreateBookScreen({ onDismiss } = {}) {
   const [start, setStart] = useState(current);
   const [startPickerOpen, setStartPickerOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
   const [valid, setValid] = useState(false);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,20 +115,19 @@ export default function CreateBookScreen({ onDismiss } = {}) {
         <form className="fm-password-row" onSubmit={validate}>
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="book-super-password">Super Password</label>
           <div className="fm-password-control">
-            <input id="book-super-password" ref={passwordInput} onKeyDown={submitSuperPasswordOnEnter} type={show ? "text" : "password"} autoComplete="off" maxLength={10} autoFocus
-              aria-describedby="book-password-hint" value={password} readOnly={checking || busy}
+            <input id="book-super-password" ref={passwordInput} onKeyDown={submitSuperPasswordOnEnter} type="password" autoComplete="off" maxLength={10} autoFocus
+              aria-describedby="book-password-hint" style={{ paddingRight: 8 }} value={password} readOnly={checking || busy}
               onChange={event => { setPassword(event.target.value); setValid(false); setHint(""); }} />
-            <button type="button" onClick={() => setShow(value => !value)}
-              aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button>
           </div></div><ThreeModeIconButton
             type="submit"
             family="go"
-            disabled={!password.trim() || checking || busy || valid}
+            disabled={checking || busy || valid}
             title={valid ? "Super Password validated" : "Validate Super Password"}
             ariaLabel={valid ? "Super Password validated" : "Validate Super Password"}
             onClick={event => {
               if (!password.trim()) {
                 event.preventDefault();
+                setHint("Invalid Password");
                 passwordInput.current?.focus();
               }
             }}
