@@ -10,12 +10,20 @@ const ICON_FAMILIES = {
   previous: "27_Previous_3E",
 };
 
+const ICON_LABELS = {
+  go: "Go",
+  refresh: "Refresh",
+  browse: "Browse",
+  copy: "Copy",
+  list: "Show List",
+  options: "Options",
+  previous: "Previous",
+};
+
 export default function ThreeModeIconButton({
   family,
   type = "button",
   id,
-  title,
-  ariaLabel,
   disabled = false,
   active = false,
   onClick,
@@ -23,13 +31,14 @@ export default function ThreeModeIconButton({
   const [pressed, setPressed] = useState(false);
   const mode = disabled ? "Disabled" : active || pressed ? "Active" : "Enabled";
   const icon = ICON_FAMILIES[family];
+  const label = ICON_LABELS[family] + (mode === "Enabled" ? "" : "-" + mode);
 
-  return (
+  const button = (
     <button
       type={type}
       id={id}
-      title={title}
-      aria-label={ariaLabel}
+      title={label}
+      aria-label={label}
       disabled={disabled}
       onClick={onClick}
       onPointerDown={() => setPressed(true)}
@@ -71,5 +80,14 @@ export default function ThreeModeIconButton({
         draggable="false"
       />
     </button>
+  );
+
+  return (
+    <span
+      title={label}
+      style={{ display: "inline-flex", flex: "none", cursor: disabled ? "not-allowed" : "pointer", pointerEvents: "auto" }}
+    >
+      {button}
+    </span>
   );
 }

@@ -2130,6 +2130,77 @@ export function mountPersonnelReference(root, storage) {
       window.open(url, '_blank', 'noopener,noreferrer');
     });
   })();
+
+  const iconSelector = 'button[data-icon], .history-file-pick, .history-pdf-preview';
+  const iconLabel = button => {
+    if (button.matches('.history-file-pick')) return 'Browse';
+    if (button.matches('.history-pdf-preview')) return 'Preview';
+    return button.title.replace(/-(Active|Disabled)$/, '');
+  };
+  const isActiveIcon = button => !button.disabled && (
+    button.matches(':active, [aria-pressed="true"]') ||
+    (button.id === 'select' && $('staff').matches(':focus')) ||
+    (!$('history-panel').hidden && (
+      (button.id === 'profileHistoryButton' && !$('historyTabAssignment').matches('[aria-selected="true"]')) ||
+      (button.id === 'assignmentOptionsNew' && $('historyTabAssignment').matches('[aria-selected="true"]'))
+    ))
+  );
+
+  // A disabled or inert button cannot receive a native Chrome tooltip.
+  // Keep the hover target outside the locked panel and out of the layout.
+  let hoveredIcon;
+  const hoverTarget = document.createElement('span');
+  hoverTarget.hidden = true;
+  hoverTarget.style.cssText = 'position:fixed;z-index:30001;cursor:not-allowed;pointer-events:auto';
+  hoverTarget.addEventListener('pointerleave', () => { hoverTarget.hidden = true; });
+  root.appendChild(hoverTarget);
+  cleanups.push(() => { iconObserver.disconnect(); hoverTarget.remove(); });
+
+  function updateIconLabels() {
+    for (const button of root.querySelectorAll(iconSelector)) {
+      const active = isActiveIcon(button);
+      const locked = button.disabled || button.closest('[inert]');
+      const label = iconLabel(button) + (active ? '-Active' : locked ? '-Disabled' : '');
+      if (button.title !== label) button.title = label;
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+    }
+    if (!hoverTarget.hidden && (!hoveredIcon.isConnected ||
+        (!hoveredIcon.disabled && !hoveredIcon.closest('[inert]')) || !hoveredIcon.getClientRects().length)) {
+      hoverTarget.hidden = true;
+    }
+    if (!hoverTarget.hidden) hoverTarget.title = hoveredIcon.title;
+  }
+  const iconObserver = new MutationObserver(changes => {
+    if (changes.some(change => change.target !== hoverTarget && !change.target.matches?.('.credentials-lock-overlay, .credentials-lock-tooltip'))) {
+      updateIconLabels();
+    }
+  });
+  iconObserver.observe(root, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['disabled', 'inert', 'class', 'hidden', 'aria-pressed', 'aria-selected', 'data-edit-active', 'title', 'aria-label']
+  });
+  updateIconLabels();
+  for (const event of ['focusin', 'focusout', 'pointerdown', 'pointerup', 'pointercancel']) {
+    listen(event, () => queueMicrotask(updateIconLabels), true);
+  }
+  listen('scroll', () => { hoverTarget.hidden = true; }, true);
+  listen('pointermove', event => {
+    if (event.target === hoverTarget || event.target.closest?.('button')) return;
+    for (const button of root.querySelectorAll(iconSelector)) {
+      if (!button.disabled && !button.closest('[inert]')) continue;
+      const rect = button.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX >= rect.right ||
+          event.clientY < rect.top || event.clientY >= rect.bottom) continue;
+      hoveredIcon = button;
+      hoverTarget.title = button.title;
+      Object.assign(hoverTarget.style, {
+        left: rect.left + 'px', top: rect.top + 'px',
+        width: rect.width + 'px', height: rect.height + 'px'
+      });
+      hoverTarget.hidden = false;
+      return;
+    }
+  }, true);
   return () => {
     events.abort();
     if (!$("cameraOverlay").hidden) closeCamera();
