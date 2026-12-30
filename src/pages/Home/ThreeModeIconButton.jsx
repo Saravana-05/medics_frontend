@@ -26,10 +26,11 @@ export default function ThreeModeIconButton({
   id,
   disabled = false,
   active = false,
+  activeWhenDisabled = false,
   onClick,
 }) {
   const [pressed, setPressed] = useState(false);
-  const mode = disabled ? "Disabled" : active || pressed ? "Active" : "Enabled";
+  const mode = disabled ? (activeWhenDisabled ? "Active" : "Disabled") : active || pressed ? "Active" : "Enabled";
   const icon = ICON_FAMILIES[family];
   const label = ICON_LABELS[family] + (mode === "Enabled" ? "" : "-" + mode);
 

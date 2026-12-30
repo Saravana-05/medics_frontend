@@ -60,7 +60,22 @@ export default function HospitalCredentials() {
           className="credentials-close"
           title="Close"
           aria-label="Close"
-          onClick={() => navigate("/main-menu-2")}
+          onClick={(event) => {
+            const frame = document.querySelector(".hospital-credentials-frame");
+            const constitutionActivate = frame?.contentDocument?.getElementById("constitutionActivate");
+            if (constitutionActivate && !constitutionActivate.disabled) {
+              event?.currentTarget?.classList.add("action-active");
+              constitutionActivate.click();
+              return;
+            }
+            const renewalActivate = frame?.contentDocument?.getElementById("hcRenewalActivate");
+            if (renewalActivate && !renewalActivate.disabled) {
+              event?.currentTarget?.classList.add("action-active");
+              renewalActivate.click();
+              return;
+            }
+            navigate("/main-menu-2");
+          }}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" />

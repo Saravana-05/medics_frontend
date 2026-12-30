@@ -79,9 +79,139 @@
   font: 400 13px var(--opa-reference-font);
 }
 
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-booking-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-booking-icon-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  flex: none;
+}
+
+.op-appointments-screen .opa-credential-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+  position: relative;
+  pointer-events: auto;
+}
+
+.op-appointments-screen .opa-credential-icon-button img {
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  max-height: 30px;
+  object-fit: contain;
+  flex: none;
+}
+
+.op-appointments-screen .opa-credential-icon-button.action-active:not(.add)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  pointer-events: none;
+}
+
+.op-appointments-screen .opa-credential-icon-button:disabled:not(.add):hover {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23ffffff' fill-opacity='.92' stroke='%23dc2626' stroke-width='2'/%3E%3Cpath d='M4 14L14 4' fill='none' stroke='%23dc2626' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M17 17L25 25M21 25L25 25L25 21' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 9 9, not-allowed;
+}
+
+/* Exact credential toolbar state frames and spacing for OP Appointments. */
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions, .slot-options-head > div) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions, .slot-options-head > div) .opa-credential-icon-button {
+  position: relative;
+  flex: 0 0 24px;
+  flex-shrink: 0;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions, .slot-options-head > div) .opa-credential-icon-button img {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions, .slot-options-head > div) .opa-credential-icon-button.action-active:not(.add) {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+/* Paint above the artwork without shrinking the 30px icon or its hit area. */
+.opa-booking-head .opa-booking-actions .opa-booking-icon-button:not(.add) {
+  position: relative;
+  background: transparent;
+}
+
+.opa-booking-head .opa-booking-actions .opa-booking-icon-button:not(.add):not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  pointer-events: none;
+}
+
+.opa-booking-head .opa-booking-actions .opa-booking-icon-button:not(.add):disabled:hover {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23ffffff' fill-opacity='.92' stroke='%23dc2626' stroke-width='2'/%3E%3Cpath d='M4 14L14 4' fill='none' stroke='%23dc2626' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M17 17L25 25M21 25L25 25L25 21' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 9 9, not-allowed;
+}
+
+.op-appointments-screen .opa-credential-icon-button.add {
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  min-height: 27px;
+  border-radius: 4px;
+}
+
+.op-appointments-screen .opa-credential-icon-button.add img {
+  width: 27px;
+  height: 27px;
+}
+
 .op-appointments-screen .opa-appointment-flow .opa-booking-actions button.add {
   width: 27px;
   height: 27px;
+  min-width: 0;
+  min-height: 0;
   border-radius: 4px;
 }
 
@@ -115,6 +245,216 @@
 
 .op-appointments-screen .opa-appointment-flow .opa-request-grid::before {
   display: none;
+}
+
+/* Exact 30px Business Credentials icon state geometry for Booking and Reported Info. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-credential-icon-button {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: 0 0 30px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: transparent;
+  opacity: 1;
+  filter: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button img,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add img,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-credential-icon-button img {
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  max-height: 30px;
+  object-fit: contain;
+  flex: none;
+  opacity: 1;
+  filter: none;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button.action-active:not(.add) {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button:enabled:active {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button:disabled {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background: #fff;
+  opacity: 1 !important;
+  filter: none !important;
+  cursor: not-allowed;
+  pointer-events: auto;
+  box-shadow: none;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button:disabled img {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button:disabled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  border-radius: 0;
+}
+
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions)
+  .opa-credential-icon-button:disabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 0;
+  outline: 1px solid #999a9c;
+  outline-offset: -4px;
+}
+
+/* Keep all icon-state overlays and their pseudo-elements inside the 30px button only. */
+.op-appointments-screen .opa-credential-icon-button {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  flex: 0 0 30px !important;
+  opacity: 1;
+  filter: none;
+}
+
+.op-appointments-screen .opa-credential-icon-button img {
+  position: relative;
+  z-index: 0;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.op-appointments-screen .opa-credential-icon-button:disabled {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate;
+  background: #fff !important;
+  opacity: 1 !important;
+  filter: none !important;
+  cursor: not-allowed;
+  pointer-events: auto;
+  box-shadow: none !important;
+}
+
+.op-appointments-screen .opa-credential-icon-button:disabled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  border-radius: 0;
+}
+
+.op-appointments-screen .opa-credential-icon-button:disabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0;
+  pointer-events: none;
+  border-radius: 0;
+  outline: 1px solid #999a9c;
+  outline-offset: -4px;
+}
+
+/* Final 30px toolbar geometry for Booking and Reported Info. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-head,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-head {
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-credential-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: 0 0 30px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button img,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add img,
+.op-appointments-screen .preliminary-checkup-app .opa-reported-actions .opa-credential-icon-button img {
+  width: 18px;
+  height: 18px;
+  max-width: 18px;
+  max-height: 18px;
+  object-fit: contain;
+  flex: none;
 }
 
 .op-appointments-screen .opa-appointment-flow .opa-request-grid label {
@@ -2396,4 +2736,231 @@
 .op-appointments-screen .preliminary-checkup-app .opa-prelim-slot-edit:disabled {
   opacity: 0.45;
   pointer-events: none;
+}
+
+/* Booking uses the complete icon artwork for each state. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-head .opa-booking-actions button.opa-booking-icon-button {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  opacity: 1;
+}
+
+/* Keep the Booking toolbar strictly inside the card header. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-card {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-head h2 {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Booking toolbar: keep all icon hit areas fixed and on one horizontal line. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button {
+  position: relative;
+  flex: 0 0 30px;
+  flex-shrink: 0;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  box-sizing: border-box;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button img {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add {
+  flex-basis: 24px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+
+/* Match the compact inner toolbar row of Reported Info in Booking only. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-head {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  flex-shrink: 0;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button img,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add img {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  object-fit: contain;
+}
+
+/* Match the inset, single-row action strip used by Reported Info.
+   This rule is scoped to the Booking card only. */
+.op-appointments-screen .opa-appointment-flow .opa-booking-head {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  overflow: hidden;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button {
+  position: relative;
+  flex: 0 0 24px;
+  flex-shrink: 0;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button img,
+.op-appointments-screen .opa-appointment-flow .opa-booking-actions .opa-credential-icon-button.add img {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+}
+
+/* Booking request grid: equal label/control columns and row alignment. */
+.op-appointments-screen .opa-appointment-flow .opa-request-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-title strong {
+  flex: 0 0 auto;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-title select {
+  margin-left: auto;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-grid {
+  grid-template-columns: 92px minmax(0, 1fr) 92px minmax(0, 1fr);
+  gap: 7px 6px;
+  align-items: center;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-grid label {
+  width: 92px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  white-space: nowrap;
+  align-items: center;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-grid input,
+.op-appointments-screen .opa-appointment-flow .opa-request-grid select {
+  min-width: 0;
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.op-appointments-screen .opa-appointment-flow .opa-request-grid::before {
+  display: none;
 }

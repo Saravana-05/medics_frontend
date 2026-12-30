@@ -931,8 +931,14 @@ button[data-icon="25_Options_3B"] {
   z-index: 2;
   pointer-events: none;
   border-radius: 0;
-  outline: 2px solid #a8adb5;
+  outline: 1px solid #999a9c;
   outline-offset: -4px;
+}
+
+.personnel-reference :is(.field input, .field select, .field textarea, .history-field input,
+  .history-field select, .history-field textarea, .summary select, .summary input):disabled,
+.personnel-reference .btn:disabled:not([data-icon]) {
+  border-color: #999a9c;
 }
 
 .personnel-reference .panel[inert],

@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import FileManagementShell from "../Home/FileManagementShell";
-import { Check, GripVertical, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2, UserRound, X } from "lucide-react";
+import { Check, GripVertical, MoreHorizontal, Pencil, RotateCcw, Save, Trash2, UserRound, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import appointmentMock from "../../data/opAppointmentMock.json";
+import CredentialIconButton from "../../components/Shared/CredentialIconButton";
 import "./OPAppointmentsScreen.css";
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
 import { readActiveBook } from "../../services/bookService";
@@ -382,7 +383,9 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   const [additionalOpen, setAdditionalOpen] = useState(false);
   const [showPreviousNotes, setShowPreviousNotes] = useState(false);
   const slotRequest = useRef(null);
-  const [bookingPending, setBookingPending] = useState(false);
+  const bookingSnapshot = useRef(null);
+  const [pendingBookingAction, setPendingBookingAction] = useState(null);
+  const bookingPending = pendingBookingAction !== null;
   const [bookingError, setBookingError] = useState("");
   const [slotLoading, setSlotLoading] = useState(false);
   const [slotError, setSlotError] = useState("");
@@ -480,6 +483,14 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   };
   const startNew = () => {
     clearSlotRequest();
+    bookingSnapshot.current = {
+      mode,
+      booking: { ...booking },
+      patient,
+      slots,
+      selectedToken,
+      additionalOpen,
+    };
     const initial = createAppointmentDraft();
     setMode("new");
     setSelectedToken("");
@@ -501,6 +512,14 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   };
   const startSelect = () => {
     clearSlotRequest();
+    bookingSnapshot.current = {
+      mode,
+      booking: { ...booking },
+      patient,
+      slots,
+      selectedToken,
+      additionalOpen,
+    };
     setMode("lookup");
     setBooking(current => ({ ...current, doctor: "", date: "", bookingId: null, requestedAt: "", requestStaff: "", requestHow: "", token: "", time: "" }));
     setSlots([]);
@@ -509,12 +528,20 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
   };
   const startModify = () => {
     if (!canModify) return;
+    bookingSnapshot.current = {
+      mode,
+      booking: { ...booking },
+      patient,
+      slots,
+      selectedToken,
+      additionalOpen,
+    };
     updateBooking({ bookingId: selectedSlot.bookingId ?? null });
     setMode("modify");
   };
   const sendBookingAction = async (path, payload) => {
     setBookingError("");
-    setBookingPending(true);
+    setPendingBookingAction(path || "save");
     try {
       const response = await fetchAppointment(`bookings${path}`, {
         method: "POST",
@@ -530,18 +557,29 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
       setBookingError(error.message || "The appointment request failed.");
       return null;
     } finally {
-      setBookingPending(false);
+      setPendingBookingAction(null);
     }
   };
   const cancel = () => {
     setBookingError("");
     clearSlotRequest();
-    setMode("idle");
-    setSlots([]);
-    setSelectedToken("");
-    setPatient(null);
-    setAdditionalOpen(false);
-    setBooking(current => ({ ...current, ...createInitialBooking(), requestStaff: "", bookingId: null }));
+    const snapshot = bookingSnapshot.current;
+    if (snapshot) {
+      setMode(snapshot.mode);
+      setBooking(snapshot.booking);
+      setPatient(snapshot.patient);
+      setSlots(snapshot.slots);
+      setSelectedToken(snapshot.selectedToken);
+      setAdditionalOpen(snapshot.additionalOpen);
+      bookingSnapshot.current = null;
+    } else {
+      setMode("idle");
+      setSlots([]);
+      setSelectedToken("");
+      setPatient(null);
+      setAdditionalOpen(false);
+      setBooking(current => ({ ...current, ...createInitialBooking(), requestStaff: "", bookingId: null }));
+    }
   };
   const addSlots = () => {
     loadSlotsIfReady();
@@ -633,6 +671,7 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
     setSlots(current => current.map(slot => slot.token === selectedSlot.token
       ? { ...slot, status: "booked", statusLabel: "Booked", patient: patientName, bookingId: result.bookingId, contact }
       : slot));
+    bookingSnapshot.current = null;
     setMode("select");
     confirmAppointment?.({ token: selectedSlot.token, time: selectedSlot.time, bookingId: result.bookingId });
   };
@@ -642,12 +681,18 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
         <div className="opa-booking-head">
           <h2>Booking</h2>
           <div className="opa-booking-actions">
-            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode !== "idle"}>New</button>
-            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-            <button type="button" className="opa-modify-button" aria-pressed={mode === "modify"} onClick={startModify} disabled={!canModify}>Modify</button>
-            <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || bookingPending}>Cancel</button>
-            <button type="button" onClick={save} disabled={!canEdit || bookingPending}>Save</button>
-            <button type="button" className="add" title="Add" aria-label="Add appointment slots" onClick={addSlots}><Plus size={15} /></button>
+            <CredentialIconButton label="New" icon="01_New_2G" active={mode === "new"} pressed={mode === "new"}
+              onClick={startNew} disabled={mode !== "idle" || bookingPending} />
+            <CredentialIconButton label="Select" icon="05_Select_2C" active={isLookup || mode === "select"} pressed={isLookup || mode === "select"}
+              onClick={startSelect} disabled={mode !== "idle" || bookingPending} />
+            <CredentialIconButton label="Modify" icon="07_Modify_2H" active={mode === "modify"} pressed={mode === "modify"}
+              className="opa-modify-button" onClick={startModify} disabled={!canModify} />
+            <CredentialIconButton label="Cancel" icon="09_Cancel_2D" className="opa-cancel-button"
+              onClick={cancel} disabled={mode === "idle" || bookingPending} />
+            <CredentialIconButton label="Save" icon="10_Save_2A" active={pendingBookingAction === "save"}
+              onClick={save} disabled={!canEdit || bookingPending} />
+            <CredentialIconButton label="Add appointment slots" icon="02_Add_2G" className="add"
+              active={slotLoading} onClick={addSlots} disabled={bookingPending || slotLoading} />
           </div>
         </div>
         {bookingPending && <p role="status">Updating appointment…</p>}
@@ -802,6 +847,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
   const [rows, setRows] = useState([]);
   const [selectedToken, setSelectedToken] = useState("");
   const [draft, setDraft] = useState(makeInitialPrelim);
+  const prelimSnapshot = useRef(null);
 
   const [doctor, setDoctor] = useState("");
   const [appointmentDay] = useState(() => createInitialBooking().date);
@@ -894,22 +940,60 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
     setBooking(current => ({ ...current, doctor: doctorOverride, reportHow: row?.reportedHow ?? "", slotTime: row ? `${row.token} - ${row.time}` : "" }));
   };
   const startNew = () => {
+    prelimSnapshot.current = {
+      mode,
+      doctor,
+      selectedToken,
+      draft,
+      medicStaff: booking.medicStaff,
+      reportHow: booking.reportHow,
+    };
     setMode("new");
     setDoctor("");
     loadRow(null, "");
     setBooking(current => ({ ...current, medicStaff: "" }));
   };
   const startSelect = () => {
+    prelimSnapshot.current = {
+      mode,
+      doctor,
+      selectedToken,
+      draft,
+      medicStaff: booking.medicStaff,
+      reportHow: booking.reportHow,
+    };
     setMode("selecting");
     loadRow(null);
   };
   const startModify = () => {
     if (!canModify) return;
+    prelimSnapshot.current = {
+      mode,
+      doctor,
+      selectedToken,
+      draft,
+      medicStaff: booking.medicStaff,
+      reportHow: booking.reportHow,
+    };
     setMode("editing");
   };
   const cancel = () => {
-    setMode("idle");
-    if (selectedRow) setDraft(selectedRow.prelim || makeInitialPrelim(selectedRow.patient));
+    const snapshot = prelimSnapshot.current;
+    if (snapshot) {
+      setMode(snapshot.mode);
+      setDoctor(snapshot.doctor);
+      setSelectedToken(snapshot.selectedToken);
+      setDraft(snapshot.draft);
+      setBooking(current => ({
+        ...current,
+        medicStaff: snapshot.medicStaff,
+        reportHow: snapshot.reportHow,
+      }));
+      prelimSnapshot.current = null;
+    } else {
+      setMode("idle");
+      if (selectedRow) setDraft(selectedRow.prelim || makeInitialPrelim(selectedRow.patient));
+    }
   };
   const save = async () => {
     if (!selectedRow?.patient || !canEdit || pending) return;
@@ -935,6 +1019,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
         ? { ...row, status: "Ready", checkupTime, reportedHow: checkup.reported_how, prelim: checkup.prelim, checkup }
         : row));
       setDraft(checkup.prelim);
+      prelimSnapshot.current = null;
       setMode("selecting");
     } catch (error) {
       setApiError(error.message);
@@ -993,11 +1078,11 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
           <div className="opa-reported-head">
             <strong>Reported Info</strong>
             <div className="opa-reported-actions">
-              <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startNew} disabled={mode !== "idle"}>New</button>
-              <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-              <button type="button" className="opa-modify-button" aria-pressed={mode === "editing"} onClick={startModify} disabled={!canModify}>Modify</button>
-              <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || pending}>Cancel</button>
-              <button type="button" onClick={save} disabled={pending || !showDetails || !canEdit || !selectedRow?.patient}>Save</button>
+              <CredentialIconButton label="New" icon="01_New_2G" active={mode === "new"} pressed={mode === "new"} onClick={startNew} disabled={mode !== "idle"} />
+              <CredentialIconButton label="Select" icon="05_Select_2C" active={mode === "selecting"} pressed={mode === "selecting"} onClick={startSelect} disabled={mode !== "idle"} />
+              <CredentialIconButton label="Modify" icon="07_Modify_2H" active={mode === "editing"} pressed={mode === "editing"} onClick={startModify} disabled={!canModify} />
+              <CredentialIconButton label="Cancel" icon="09_Cancel_2D" onClick={cancel} disabled={mode === "idle" || pending} />
+              <CredentialIconButton label="Save" icon="10_Save_2A" onClick={save} disabled={pending || !showDetails || !canEdit || !selectedRow?.patient} />
             </div>
           </div>
 
@@ -1475,35 +1560,41 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
   return (
     <div className={`slot-options-app opa-slot-structure ${isNew ? "slot-options-new" : ""}`} data-slot-pick={slotPickMode || undefined} data-break-confirmed={isNew && breakConfirmed ? "true" : undefined} data-session-ready={isReadyForSessions ? "true" : undefined}>
       <section className="slot-options-panel">
-        <header className="slot-options-head"><h2>Slot Options</h2><div><button type="button" disabled={saving || isNew || isSelecting || isModifying} onClick={startNew}>New</button><button type="button" disabled={saving || isSelecting || isModifying || Boolean(slotPickMode)} onClick={startSelect}>Select</button><button type="button" aria-pressed={isModifying} disabled={saving || isModifying || !isSelecting || !structureShown || !selectedId} onClick={startModify}>Modify</button><button type="button" disabled={saving || !isSelecting || !structureShown || !selectedId} onClick={removeSelected}>Delete</button><button type="button" disabled={saving || (mode === "idle" && !slotPickMode)} onClick={() => cancelDialog.current?.showModal()}>Cancel</button></div></header>
+        <header className="slot-options-head"><h2>Slot Options</h2><div>
+          <CredentialIconButton label="New" icon="01_New_2G" active={isNew} pressed={isNew} disabled={saving || isNew || isSelecting || isModifying} onClick={startNew} />
+          <CredentialIconButton label="Select" icon="05_Select_2C" active={isSelecting} pressed={isSelecting} disabled={saving || isSelecting || isModifying || Boolean(slotPickMode)} onClick={startSelect} />
+          <CredentialIconButton label="Modify" icon="07_Modify_2H" active={isModifying} pressed={isModifying} disabled={saving || isModifying || !isSelecting || !structureShown || !selectedId} onClick={startModify} />
+          <CredentialIconButton label="Delete" icon="08_Delete_2E" disabled={saving || !isSelecting || !structureShown || !selectedId} onClick={removeSelected} />
+          <CredentialIconButton label="Cancel" icon="09_Cancel_2D" disabled={saving || (mode === "idle" && !slotPickMode)} onClick={() => cancelDialog.current?.showModal()} />
+        </div></header>
         <div className="slot-options-body">
           {slotError && <p role="alert">{slotError}</p>}
           {slotNotice && <p role="status">{slotNotice}</p>}
           <section className="slot-options-section"><h3>Doctor & Slot Structure</h3><div className="slot-options-grid">
             <label>Doctor Name</label><select value={form.doctor} disabled={isSelecting} onChange={e => setForm({ ...form, doctor: e.target.value })}><option value=""></option><option>&lt;ALL&gt;</option>{doctorOptions.map(name => <option key={name}>{name}</option>)}</select>
-            <label htmlFor="opa-slot-structure">Structure Name</label><div className="slot-structure-row"><select ref={structureSelect} id="opa-slot-structure" value={isSelecting ? candidateStructureId : selectedId} disabled={saving || !isSelecting || structureShown} onChange={e => setCandidateStructureId(e.target.value)}><option value="">{isNew ? pendingStructureName : "Select Structure"}</option>{structures.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}</select><button type="button" disabled={saving || !isSelecting || !candidateStructure || structureShown} onClick={showStructure}>Show</button></div>
-            {showStructureDetails && <><label>Week-Days</label><div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" disabled={!canEditStructure} checked={form.days.includes(day)} onChange={() => setForm(current => ({ ...current, days: current.days.includes(day) ? current.days.filter(item => item !== day) : [...current.days, day] }))} />{day}</label>)}{isSelecting && structureShown && <button type="button" className="slot-hide-preview" disabled={saving} onClick={hideStructure}>Hide</button>}</div></>}
+            <label htmlFor="opa-slot-structure">Structure Name</label><div className="slot-structure-row"><select ref={structureSelect} id="opa-slot-structure" value={isSelecting ? candidateStructureId : selectedId} disabled={saving || !isSelecting || structureShown} onChange={e => setCandidateStructureId(e.target.value)}><option value="">{isNew ? pendingStructureName : "Select Structure"}</option>{structures.map((item, index) => <option key={item.id} value={item.id}>{index + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}</select><CredentialIconButton label="Show" icon="06_View_2F" disabled={saving || !isSelecting || !candidateStructure || structureShown} onClick={showStructure} /></div>
+            {showStructureDetails && <><label>Week-Days</label><div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" disabled={!canEditStructure} checked={form.days.includes(day)} onChange={() => setForm(current => ({ ...current, days: current.days.includes(day) ? current.days.filter(item => item !== day) : [...current.days, day] }))} />{day}</label>)}{isSelecting && structureShown && <CredentialIconButton label="Hide" icon="24_Clear_1H" className="slot-hide-preview" disabled={saving} onClick={hideStructure} />}</div></>}
           </div></section>
           {showStructureDetails && <fieldset className="opa-slot-edit-fields" disabled={!canEditStructure}>
           <section className="slot-options-section"><h3>OP Timing</h3><div className="slot-timing-grid">
             <label htmlFor="opa-slot-start-time">OP Start Time</label><input ref={structureStartTime} id="opa-slot-start-time" type="time" value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} />
             <label>OP End Time</label><input type="time" value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} />
             <div className="slot-working-period"><span>OP Working Period</span><strong>{Math.floor(workingMinutes / 60)} Hrs. {String(workingMinutes % 60).padStart(2, "0")} Mts.</strong></div>
-            <label>Single OP Duration</label><div><input type="number" min="1" value={form.duration} onChange={e => setForm({ ...form, duration: e.target.value })} /> Mts.<button type="button" disabled={saving} onClick={generate}>Generate</button></div>
+            <label>Single OP Duration</label><div><input type="number" min="1" value={form.duration} onChange={e => setForm({ ...form, duration: e.target.value })} /> Mts.<CredentialIconButton label="Generate" icon="15_Refresh_2G" disabled={saving} onClick={generate} /></div>
           </div></section>
           <section className="slot-options-section"><h3>Generated Structure</h3><div className="slot-generated-grid">
             <span>Total Slots</span><strong>{counts.total}</strong>
-            <span>Break Slots</span><div><button type="button" className="break" disabled={!counts.total || Boolean(slotPickMode) || (isNew && breakConfirmed)} onClick={startBreakSelection}>Start</button><button type="button" className="break" disabled={saving || slotPickMode !== "break"} onClick={() => confirmSlotSelection("break")}>Confirm</button>{breakConfirmed && <span className="slot-confirmed break">Confirmed</span>}{counts.total > 0 && (!isNew || breakConfirmed) && <b>{counts.break}</b>}</div>
+            <span>Break Slots</span><div><CredentialIconButton label="Start Break" icon="04_Start_1G" className="break" disabled={!counts.total || Boolean(slotPickMode) || (isNew && breakConfirmed)} onClick={startBreakSelection} /><CredentialIconButton label="Confirm Break" icon="10_Save_2A" className="break" disabled={saving || slotPickMode !== "break"} onClick={() => confirmSlotSelection("break")} />{breakConfirmed && <span className="slot-confirmed break">Confirmed</span>}{counts.total > 0 && (!isNew || breakConfirmed) && <b>{counts.break}</b>}</div>
             <span>Buffer Slots</span>
             <div>
-              <button type="button" className="buffer" disabled={!canStartBuffer} onClick={() => { setBufferConfirmed(false); setSlotPickMode("buffer"); }}>Start</button>
-              <button type="button" className="buffer" disabled={saving || !isPickingBuffer} onClick={() => confirmSlotSelection("buffer")}>Confirm</button>
+              <CredentialIconButton label="Start Buffer" icon="04_Start_1G" className="buffer" disabled={!canStartBuffer} onClick={() => { setBufferConfirmed(false); setSlotPickMode("buffer"); }} />
+              <CredentialIconButton label="Confirm Buffer" icon="10_Save_2A" className="buffer" disabled={saving || !isPickingBuffer} onClick={() => confirmSlotSelection("buffer")} />
               {bufferConfirmed && <span className="slot-confirmed buffer">Confirmed</span>}
               {counts.total > 0 && (!isNew || bufferConfirmed) && <b className="buffer">{counts.buffer}</b>}
             </div>
             <span>Available Slots</span>{counts.total > 0 && (!isNew || (breakConfirmed && bufferConfirmed)) ? <strong className="available">{counts.free}</strong> : <div />}
-            <span>Create Session</span><div className="slot-session-controls"><select value={draft.session} onChange={e => { const session = Number(e.target.value); setDraft(current => isReadyForSessions && session === 1 ? { session, from: slots[0].token, to: EMPTY_SLOT_SESSION.to } : { ...current, session }); }}>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select><select value={draft.from} disabled={!counts.total || (isReadyForSessions && Number(draft.session) === 1)} onChange={e => setDraft(current => ({ ...current, from: e.target.value, to: Number(current.to) >= Number(e.target.value) ? current.to : "" }))}><option value="">No Slot</option>{slots.map(slot => <option key={slot.token} value={slot.token}>{slot.time.replace(/^0/, "")}</option>)}</select><select value={draft.to} disabled={!draft.from || !counts.total} onChange={e => setDraft({ ...draft, to: e.target.value })}><option value="">To Slot</option>{slots.filter(slot => slot.token >= Number(draft.from)).map(slot => <option key={slot.token} value={slot.token}>{slot.token}. {slot.time.replace(/^0/, "")}</option>)}</select><button type="button" disabled={saving || !draft.from || !draft.to} onClick={createSession}>Go</button><button type="button" disabled={saving || !sessions.some(item => Number(item.session) === Number(draft.session))} onClick={deleteSession}>x</button></div>
-          </div><footer>{slotPickMode === "break" ? <span className="slot-pick-instruction">Select slots in the Time-Slots Grid and then click ‘Confirm’.</span> : isNew && breakConfirmed && !bufferConfirmed ? <span className="slot-pick-instruction">Click ‘Start’ to select Time-Slots in the right panel. Then click ‘Confirm’.</span> : isReadyForSessions && <span className="slot-pick-instruction">Create Sessions (1-Morning, 2-Evening) by selecting ‘To Slot’ and clicking ‘Go’</span>}<button type="button" disabled={saving} onClick={save}>Save Structure</button></footer></section>
+            <span>Create Session</span><div className="slot-session-controls"><select value={draft.session} onChange={e => { const session = Number(e.target.value); setDraft(current => isReadyForSessions && session === 1 ? { session, from: slots[0].token, to: EMPTY_SLOT_SESSION.to } : { ...current, session }); }}>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select><select value={draft.from} disabled={!counts.total || (isReadyForSessions && Number(draft.session) === 1)} onChange={e => setDraft(current => ({ ...current, from: e.target.value, to: Number(current.to) >= Number(e.target.value) ? current.to : "" }))}><option value="">No Slot</option>{slots.map(slot => <option key={slot.token} value={slot.token}>{slot.time.replace(/^0/, "")}</option>)}</select><select value={draft.to} disabled={!draft.from || !counts.total} onChange={e => setDraft({ ...draft, to: e.target.value })}><option value="">To Slot</option>{slots.filter(slot => slot.token >= Number(draft.from)).map(slot => <option key={slot.token} value={slot.token}>{slot.token}. {slot.time.replace(/^0/, "")}</option>)}</select><CredentialIconButton label="Go" icon="13_Go_1F" disabled={saving || !draft.from || !draft.to} onClick={createSession} /><CredentialIconButton label="Clear Session" icon="24_Clear_1H" disabled={saving || !sessions.some(item => Number(item.session) === Number(draft.session))} onClick={deleteSession} /></div>
+          </div><footer>{slotPickMode === "break" ? <span className="slot-pick-instruction">Select slots in the Time-Slots Grid and then click ‘Confirm’.</span> : isNew && breakConfirmed && !bufferConfirmed ? <span className="slot-pick-instruction">Click ‘Start’ to select Time-Slots in the right panel. Then click ‘Confirm’.</span> : isReadyForSessions && <span className="slot-pick-instruction">Create Sessions (1-Morning, 2-Evening) by selecting ‘To Slot’ and clicking ‘Go’</span>}<CredentialIconButton label="Save Structure" icon="10_Save_2A" disabled={saving} onClick={save} /></footer></section>
           </fieldset>}
           <section className="slot-options-section saved"><h3>Saved Structures</h3><div><span>Structure Saved As</span><input value={savedStructure ? `${savedStructureIndex + 1}. ${savedStructure.doctor}: (${structureWeekdays(savedStructure.days)})` : ""} readOnly /></div></section>
         </div>
@@ -1532,9 +1623,9 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
       <section className="slot-operations-panel-react"><header><h2>Slot Operations</h2></header><div className="slot-operations-body-react">
         {operationsError && <p role="alert">{operationsError}</p>}
         {operationsNotice && <p role="status">{operationsNotice}</p>}
-        <section><h3>Reported Time <button type="button" disabled={saving} onClick={() => saveOperations({ reportedDuration }, "Reported time saved.")}>Set</button></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input aria-label="Reported time duration" value={reportedDuration} disabled={saving} onChange={event => setReportedDuration(event.target.value)} /></div></section>
+        <section><h3>Reported Time <CredentialIconButton label="Set" icon="04_Start_1G" disabled={saving} onClick={() => saveOperations({ reportedDuration }, "Reported time saved.")} /></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input aria-label="Reported time duration" value={reportedDuration} disabled={saving} onChange={event => setReportedDuration(event.target.value)} /></div></section>
         <section>
-          <h3>Reminders to Patient <button type="button" disabled={saving} onClick={() => saveOperations({ reminders, messages }, "Reminders saved.")}>Save</button></h3>
+          <h3>Reminders to Patient <CredentialIconButton label="Save" icon="10_Save_2A" disabled={saving} onClick={() => saveOperations({ reminders, messages }, "Reminders saved.")} /></h3>
           <div className="reminder-grid">
             <div className="reminder-row reminder-head"><span></span><span>At</span><span>When</span><span>Message Actions</span></div>
             {["Immediately on Confirmation", "On the Appointment Day morning", "Before Reported Time", "Before Reported Time", "Immediately after Reporting"].map((label, index) => (
@@ -1542,7 +1633,12 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
                 <span>Reminder-{index + 1}</span>
                 <input aria-label={`Reminder ${index + 1} time`} value={reminders[index]} disabled={saving} onChange={event => setReminders(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
                 <b>{label}</b>
-                <em><button type="button" aria-label="Create reminder message" onClick={() => setMessageEditor({ index, editing: true })}>+</button><button type="button" aria-label="View reminder message" onClick={() => setMessageEditor({ index, editing: false })}>◎</button><button type="button" aria-label="Modify reminder message" onClick={() => setMessageEditor({ index, editing: true })}><Pencil size={12} /></button><button type="button" aria-label="Clear reminder message" onClick={() => { changeMessage(index, ""); setMessageEditor(null); }}>×</button></em>
+                <em>
+                  <CredentialIconButton label="Create reminder message" icon="02_Add_2G" onClick={() => setMessageEditor({ index, editing: true })} />
+                  <CredentialIconButton label="View reminder message" icon="06_View_2F" onClick={() => setMessageEditor({ index, editing: false })} />
+                  <CredentialIconButton label="Modify reminder message" icon="07_Modify_2H" onClick={() => setMessageEditor({ index, editing: true })} />
+                  <CredentialIconButton label="Clear reminder message" icon="24_Clear_1H" onClick={() => { changeMessage(index, ""); setMessageEditor(null); }} />
+                </em>
               </div>
             ))}
           </div>
@@ -1780,8 +1876,8 @@ function FixDateToDoctorTab({ structures, setStructures }) {
     <div className="slot-options-app tab4-fix-date-app">
       <section className="slot-options-panel">
         <header className="slot-options-head"><h2>Date Options</h2><div>
-          <button type="button" disabled={selecting || requestPending} onClick={startDateSelection}>Select</button>
-          <button type="button" disabled={!selecting || requestPending} onClick={() => { setSelecting(false); setDateError(""); setDateNotice(""); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
+          <CredentialIconButton label="Select" icon="05_Select_2C" active={selecting} pressed={selecting} disabled={selecting || requestPending} onClick={startDateSelection} />
+          <CredentialIconButton label="Cancel" icon="09_Cancel_2D" disabled={!selecting || requestPending} onClick={() => { setSelecting(false); setDateError(""); setDateNotice(""); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }} />
         </div></header>
         <div className="slot-options-body">
           {dateError && <p role="alert">{dateError}</p>}
@@ -1799,7 +1895,7 @@ function FixDateToDoctorTab({ structures, setStructures }) {
                   {!choices.length && <option value=""></option>}
                   {choices.map(item => <option key={item.id} value={item.id}>{structures.indexOf(item) + 1}. {item.doctor}: ({structureWeekdays(item.days)})</option>)}
                 </select>
-                <button type="button" disabled={!selecting || requestPending || !structure || preview.length > 0} onClick={showDateTemplate}>Show</button>
+                <CredentialIconButton label="Show" icon="06_View_2F" disabled={!selecting || requestPending || !structure || preview.length > 0} onClick={showDateTemplate} />
               </div>
               <label>Week-Days</label>
               <div className="slot-day-grid">{DAYS.map(day => <label key={day} className="slot-day"><input type="checkbox" checked={Boolean(selecting && structure?.days.includes(day))} disabled readOnly />{day}</label>)}</div>
@@ -1817,7 +1913,7 @@ function FixDateToDoctorTab({ structures, setStructures }) {
               <div className="opa-date-range">
                 <label htmlFor="opa-date-from">From</label><input id="opa-date-from" type="date" value={startDate} disabled={!selecting || requestPending} onChange={event => { setStartDate(event.target.value); resetPreview(); }} /><small>{weekday(startDate)}</small>
                 <label htmlFor="opa-date-to">To</label><input id="opa-date-to" type="date" value={endDate} readOnly /><small>{weekday(endDate)}</small>
-                <button type="button" disabled={!selecting || requestPending || !bookingDates.length || resolvedDoctor === "<ALL>"} onClick={generatePreview}>Generate</button>
+                <CredentialIconButton label="Generate" icon="15_Refresh_2G" disabled={!selecting || requestPending || !bookingDates.length || resolvedDoctor === "<ALL>"} onClick={generatePreview} />
               </div>
             </div>
             <div className="opa-date-preview">
@@ -1832,7 +1928,7 @@ function FixDateToDoctorTab({ structures, setStructures }) {
                   </div>
                 )) : <p>Click Generate to prepare the Doctor-Slot-Date preview.</p>}
               </div>
-              <footer><button type="button" disabled={requestPending || !includedDates.length} onClick={createStructures}>Create Structure</button></footer>
+              <footer><CredentialIconButton label="Create Structure" icon="10_Save_2A" disabled={requestPending || !includedDates.length} onClick={createStructures} /></footer>
             </div>
           </section>
         </div>
