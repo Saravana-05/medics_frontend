@@ -114,7 +114,7 @@
 }
 
 .fm-page .fm-backup-shell .fm-drive-block {
-  width: max-content;
+  width: 132px;
 }
 
 .fm-page .fm-backup-shell .fm-drive-block select {
@@ -228,15 +228,6 @@
   justify-content: flex-end;
 }
 
-.fm-page .fm-backup-shell .fm-copy-hint {
-  display: inline-flex;
-  cursor: not-allowed;
-}
-
-.fm-page .fm-backup-shell .fm-copy-hint.is-ready {
-  cursor: pointer;
-}
-
 .fm-page .fm-backup-shell .fm-icon-btn {
   width: 33px;
   height: 33px;
@@ -261,7 +252,7 @@
 
 .fm-page .fm-backup-shell .fm-backup-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 10px;
   flex: 1;
   min-height: 138px;
@@ -295,6 +286,7 @@
 
 .fm-page .fm-backup-shell .fm-history-grid {
   width: 100%;
+  min-width: 368px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -318,7 +310,7 @@
   border-bottom: 1px solid #e0e9e7;
   border-right: 1px solid #e0e9e7;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .fm-page .fm-backup-shell .fm-history-grid th:last-child,
@@ -346,8 +338,8 @@
   color: #65807a;
 }
 
-.fm-page .fm-backup-shell .fm-status-text-unavailable {
-  color: #b42d32;
+.fm-page .fm-backup-shell .fm-status-text-no-information {
+  color: #95602e;
   font-weight: 600;
 }
 
@@ -556,7 +548,4 @@
 }
 .fm-page .fm-backup-shell #openFolder {
   background:linear-gradient(#f6d96a,#dcae29,#be8c16); border-color:#be8c16;
-}
-.fm-page .fm-backup-shell #copyName {
-  background:linear-gradient(#8fd8e8,#4ebcd4,#2795af); border-color:#2795af;
 }

@@ -34,6 +34,11 @@ booksApi.interceptors.request.use((config) => {
 
 booksApi.interceptors.response.use(undefined, (error) => {
   if (axios.isCancel(error)) throw error;
+  if (error.response?.status === 404 && error.config?.url === "/backup/download") {
+    const failure = new Error("Backup ZIP file was not found. Create a backup first.", { cause: error });
+    failure.status = 404;
+    throw failure;
+  }
   const detail = error.response?.data?.detail;
   if (error.response?.status === 409 && detail?.conflict_type === "overwrite_required") {
     const conflict = new Error("The existing book requires overwrite confirmation.", { cause: error });
@@ -147,6 +152,11 @@ export const createConfiguredBook = settings => booksApi.post("/create", setting
 export const getBackupDrives = signal =>
   booksApi.get("/backup/drives", { signal, params: { checked_at: Date.now() } }).then(({ data }) => data);
 
+export function formatDataStatus(sourceDrive, ready) {
+  const location = /^[A-Z]$/.test(sourceDrive) ? sourceDrive + "-Drive" : "Server";
+  return "Installed " + location + " Data " + (ready ? "Closed & Ready" : "Open & Not Ready");
+}
+
 export const getBackupStatus = (scope, bookCode, signal) =>
   booksApi.get("/backup/status", {
     signal,
@@ -172,25 +182,26 @@ export const openBackupFolder = (path, scope, bookCode) =>
     ...(bookCode ? { book_code: bookCode } : {}),
   }).then(({ data }) => data);
 
-export async function downloadServerBackup(scope, bookCode, fileName) {
+export async function checkBackupDownload(scope, bookCode, drive, signal) {
   const { data } = await booksApi.get("/backup/download", {
-    params: { scope, ...(bookCode ? { book_code: bookCode } : {}) },
+    params: { scope, book_code: bookCode, target_drive: drive, check_only: true },
+    signal,
+  });
+  return data.available;
+}
+
+export async function downloadBackup(scope, bookCode, drive, fileName) {
+  const { data, headers } = await booksApi.get("/backup/download", {
+    params: { scope, book_code: bookCode, target_drive: drive },
     responseType: "blob",
   });
   const url = URL.createObjectURL(data);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName;
+  link.download = headers["content-disposition"]?.match(/filename="([^"]+)"/)?.[1] ?? fileName;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-export const copyBackupFile = (path, scope, bookCode) =>
-  booksApi.post("/backup/copy-file", {
-    path,
-    scope,
-    ...(bookCode ? { book_code: bookCode } : {}),
-  }).then(({ data }) => data);
 
 export const backupCurrentYearBook = (bookCode, drive, user) =>
   booksApi.post("/backup", {

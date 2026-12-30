@@ -1,17 +1,19 @@
 import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import ThreeModeIconButton from "./ThreeModeIconButton";
-import { getBackupDrives, readActiveBook } from "../../services/bookService";
+import { formatDataStatus, getBackupDrives, readActiveBook } from "../../services/bookService";
 import { restoreRequest } from "../../services/restoreService";
 import FileManagementShell from "./FileManagementShell";
 import "./restoreBook.css";
 
-const MODE_NAMES = { all: "All Backup", year: "Specific Year Backup" };
+const ALL_DRIVES = "ALL";
+const MODE_NAMES = { all: "All Backup History", year: "Specific Year Backup History" };
 const PASSWORD_HINT = "Can proceed only with valid password";
 const VALIDATED = "Super Password validated.";
 const INVALID = "Invalid Super Password. Please try again.";
 const EMPTY = "Click Show List or Browse to locate backup files.";
 const CHANGED = "The backup file has changed or is unavailable. Select a live backup after scanning.";
+const NEW_BOOK = "This book is new and it can be created and restored.";
 const EXISTS = "Book already exists in the system. Creation restore cannot overwrite it.";
 const formatDate = value => {
   const date = new Date(value);
@@ -48,6 +50,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   const [scanned, setScanned] = useState(false);
   const [browsed, setBrowsed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState({ text: PASSWORD_HINT, tone: "ok" });
   const [dialog, setDialog] = useState(null);
   const [clock, setClock] = useState(() => new Date());
@@ -60,8 +63,8 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
 
   const selected = rows[picked];
   const path = creating ? rows[cursor]?.full_path : selected?.folder_path;
-  const expectedFile = code && source ? code + source + ".zip" : "";
-  const serverMode = source === "SERVER";
+  const serverMode = drive === "SERVER";
+  const expectedFile = code && source ? code + (serverMode ? "SERVER" : source) + ".zip" : "";
   const serverRoot = drives.find(item => item.letter === "SERVER")?.root;
   const serverSeparator = serverRoot?.includes("\\") ? "\\" : "/";
   const destination = path || (!creating && token && drive && expectedFile
@@ -70,7 +73,19 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       : [drive + ":", "Trident", "Skiode", "Backup", "E-medix", expectedFile.slice(0, -4)].join("\\")) : "");
 
   function report(text, tone = "info") { setMessage({ text, tone }); }
-  const request = (url, options = {}) => restoreRequest(url, { token, ...options });
+  async function request(url, options = {}) {
+    try {
+      return await restoreRequest(url, { token, ...options });
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        setToken("");
+        setReady(false);
+        setPassword("");
+        error.message = "Session expired — please validate Super Password again";
+      }
+      throw error;
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,9 +111,9 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     }
   }, [token, busy]);
 
-  function loadRows(result, fromBrowse = false, initialDrive = drive, justAuthorized = false) {
+  function loadRows(result, fromBrowse = false, initialDrive = drive, justAuthorized = false, listMode = mode) {
     const next = result.records;
-    if (creating) listCache.current.set(initialDrive + ":" + mode, { result, fromBrowse });
+    if (creating) listCache.current.set(initialDrive + ":" + listMode, { result, fromBrowse });
     setRows(next);
     setScanned(true);
     setBrowsed(fromBrowse);
@@ -112,7 +127,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   }
 
   async function authenticate() {
-    if (token) return token;
+    if (token && !password.trim()) return token;
     try {
       const result = await restoreRequest("/authorize", { data: { password } });
       setToken(result.token);
@@ -122,6 +137,10 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       report(VALIDATED, "ok");
       return result.token;
     } catch (error) {
+      if (error.status === 403) {
+        setToken("");
+        setReady(false);
+      }
       setInvalid(true);
       report(error.status === 403 ? INVALID : error.message, "error");
       requestAnimationFrame(() => { passwordInput.current?.focus(); passwordInput.current?.select(); });
@@ -139,12 +158,12 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     if (busy) return;
     setBusy(true);
     try {
-      const session = await authenticate();
+      const session = showList ? token : await authenticate();
       if (!session) return;
       if (creating && showList && drive) {
         loadRows(await request("/scan-create", { token: session, data: { drive, mode } }), false, drive, !token);
-      } else if (!creating) {
-        await scanCurrent(session, drive, !token);
+      } else if (!creating && !token) {
+        await scanCurrent(session, drive, true);
       }
     } catch (error) {
       report(error.message, "error");
@@ -157,12 +176,12 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     if (busy) return;
     setRefreshing(true);
     setBusy(true);
-    setReady(false);
     try {
       const result = await request("/status", { params: creating ? {} : { book_code: code } });
       setReady(result.ready);
       report(result.message, result.ready ? "ok" : "error");
     } catch (error) {
+      setReady(false);
       report(error.message, "error");
     } finally {
       setRefreshing(false);
@@ -179,11 +198,23 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     report(EMPTY);
   }
 
-  function switchList(nextMode, nextDrive = drive) {
+  async function switchList(nextMode, nextDrive = drive) {
     if (creating && (!token || busy)) return;
     setMode(nextMode);
     const cached = listCache.current.get(nextDrive + ":" + nextMode);
-    if (!cached) { clearList(); return; }
+    if (!cached) {
+      clearList();
+      if (nextDrive === ALL_DRIVES && scanned && nextMode !== mode) {
+        setBusy(true);
+        try {
+          const result = await request("/scan-create", { data: { drive: nextDrive, mode: nextMode } });
+          loadRows(result, false, nextDrive, false, nextMode);
+        } catch (error) {
+          report(error.message, "error");
+        } finally { setBusy(false); }
+      }
+      return;
+    }
     setRows(cached.result.records);
     setScanned(true);
     setBrowsed(cached.fromBrowse);
@@ -204,7 +235,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     if (creating && (!token || busy)) return;
     setBusy(true);
     try {
-      if (creating && serverMode) {
+      if (creating && source === "SERVER") {
         const result = await request("/scan-create", { data: { drive, mode } });
         const paths = [...new Set(result.records.map(row => row.full_path))];
         if (!paths.length) { loadRows(result); return; }
@@ -226,6 +257,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   }
 
   async function execute(row) {
+    setWriting(true);
     setBusy(true);
     try {
       if (creating) {
@@ -251,7 +283,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       }
     } catch (error) {
       report(error.message, "error");
-    } finally { setBusy(false); }
+    } finally { setWriting(false); setBusy(false); }
   }
 
   const currentPayload = row => ({ book_code: code, full_path: row.full_path, expected_mtime: row.mtime, restore_user: "Admin" });
@@ -264,7 +296,9 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
       try {
         await request("/current-year/verify", { data: currentPayload(row) });
       } catch (error) {
-        try { await scanCurrent(); } catch { setPicked(-1); }
+        if (error.status !== 401 && error.status !== 403) {
+          try { await scanCurrent(); } catch { setPicked(-1); }
+        }
         report(error.status === 404 ? CHANGED : error.message, "error");
         return;
       } finally { setBusy(false); }
@@ -275,11 +309,22 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
   }
 
   const close = () => setDialog({ title: "Close Restore", text: "Close this restore screen?", label: "Close", action: onDismiss });
+  function selectBook(index, checked) {
+    const row = rows[index];
+    setCursor(index);
+    if (row.exists_live) {
+      report(EXISTS, "error");
+      return;
+    }
+    setPicked(checked ? index : -1);
+    report(checked ? NEW_BOOK : "Select one Book Year to restore.");
+  }
+
   const moveCursor = event => {
     if ((creating && !token) || !rows.length || busy || !["ArrowUp", "ArrowDown", "Home", "End", "Enter", " "].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "Enter" || event.key === " ") {
-      if (cursor >= 0) setPicked(rows[cursor].exists_live || picked === cursor ? -1 : cursor);
+      if (cursor >= 0) selectBook(cursor, picked !== cursor);
       return;
     }
     setCursor(previous => event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1
@@ -290,35 +335,28 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
     title={creating ? "Restore Data By Creating Book" : "Restore Current-Year Data"}
     subtitle={creating ? "Create a Business Financial Year Book and restore its data from backup"
       : active ? active.company_name + " (" + active.financial_year + ")" : "Open a book first."}
-    onClose={close} closeDisabled={busy || (!creating && !token)} closeId="close">
+    onClose={close} closeDisabled={writing} closeId="close">
     <div className="fm-form">
       <div className="fm-body restore-body">
         <div className="restore-gate">
           <div className="restore-pad restore-gate-fields">
-            <form onSubmit={event => { event.preventDefault(); if (!token) enter(); }}>
+            <form onSubmit={event => { event.preventDefault(); if (!token || password.trim()) enter(); }}>
               <div className="super-password-row"><div className="super-password-input"><label htmlFor="superPassword">Super Password</label>
               <div className="fm-password-control">
                 <input id="superPassword" onKeyDown={submitSuperPasswordOnEnter} ref={passwordInput} autoFocus maxLength={10} autoComplete="off" type="password"
-                  style={{ paddingRight: 8 }} value={password} disabled={Boolean(token)} readOnly={busy} aria-invalid={invalid}
-                  onChange={event => { setPassword(event.target.value); report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
+                  style={{ paddingRight: 8 }} value={password} readOnly={busy} aria-invalid={invalid}
+                  onChange={event => { setPassword(event.target.value); if (!token) report(PASSWORD_HINT, "ok"); setInvalid(false); }} />
               </div></div><ThreeModeIconButton
                 type="submit"
                 family="go"
-                disabled={busy || Boolean(token)}
+                disabled={busy || (Boolean(token) && !password.trim())}
                 title={token ? "Super Password validated" : "Validate Super Password"}
                 ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
-                onClick={event => {
-                  if (!password.trim()) {
-                    event.preventDefault();
-                    setInvalid(true); report(INVALID, "error");
-                    passwordInput.current?.focus();
-                  }
-                }}
               /></div>
             </form>
-            <div className="restore-status"><label htmlFor="status">Software and Data Status</label>
+            <div className="restore-status"><label htmlFor="status">Software Location &amp; Data Status</label>
               <span className="fm-inline"><input id="status" readOnly className={ready ? "fm-ready" : "fm-not-ready"}
-                value={ready ? "File Closed & Ready" : "File Open & Not Ready"} />
+                value={formatDataStatus(source, ready)} />
                 <ThreeModeIconButton
                   id="check"
                   family="refresh"
@@ -331,7 +369,7 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
               </span>
             </div>
           </div>
-          <label className="restore-pad">{serverMode ? "Storage" : "Select the Drive"}
+          <label className="restore-pad">Backup Location
             <select id="drive" ref={driveInput} value={drive} disabled={!token || busy}
               style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
               onChange={event => {
@@ -341,7 +379,8 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
               else { setDrive(value); selectCurrent(rows.findIndex(row => row.drive === value)); }
             }}>
               {!drive && <option value="">Select</option>}
-              {drives.map(item => <option key={item.letter} value={item.letter}>{item.drive}</option>)}
+              {drives.map(item => <option key={item.letter} value={item.letter}>{item.letter === "SERVER" ? "Server" : item.letter + ":"}</option>)}
+              {creating && <option value={ALL_DRIVES}>All Drives</option>}
             </select>
           </label>
         </div>
@@ -382,20 +421,20 @@ export default function RestoreBookScreen({ creating, onDismiss }) {
               style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined} onKeyDown={moveCursor}>
               <table><colgroup>{["48px", "44px", "", "108px", "43px", "112px", "134px"].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
                 <thead><tr>{["Select", "S.No", "Business Name", "Financial Year", "Drive", "Filename", "Backup Date-Time"].map(label => <th key={label}>{label}</th>)}</tr></thead>
-                <tbody>{rows.map((row, index) => <tr key={row.full_path + row.book_code} ref={cursor === index ? cursorRow : null} title={row.exists_live ? EXISTS : undefined}
-                  className={[row.exists_live && "restored", cursor === index && "cursor", picked === index && "picked"].filter(Boolean).join(" ")}
+                <tbody>{rows.map((row, index) => <tr key={row.full_path + row.book_code} ref={cursor === index ? cursorRow : null} title={row.exists_live ? EXISTS : NEW_BOOK}
+                  className={[!row.exists_live && "missing-book", cursor === index && "cursor", picked === index && "picked"].filter(Boolean).join(" ")}
                   style={!token || busy ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
                   aria-selected={picked === index}
                   onClick={() => {
                     if (!token || busy) return;
                     setCursor(index);
-                    // Row click moves the cursor; the checkbox selects the restore target.
+                    if (row.exists_live) report(EXISTS, "error");
                   }}>
                   <td><input type="checkbox" aria-label={"Select " + row.company_name + " " + row.financial_year} checked={picked === index}
                     disabled={!token || busy || row.exists_live || (picked !== -1 && picked !== index)}
                     style={!token || busy || row.exists_live || (picked !== -1 && picked !== index) ? { pointerEvents: "none", cursor: "not-allowed" } : undefined}
                     onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
-                    onChange={event => { if (!token || busy) return; setPicked(event.target.checked ? index : -1); setCursor(index); }} /></td>
+                    onChange={event => { if (token && !busy) selectBook(index, event.target.checked); }} /></td>
                   <td>{index + 1}</td><td className="business-name">{row.company_name}</td><td>{row.financial_year}</td>
                   <td>{row.drive === "SERVER" ? "Server" : row.drive + ":"}</td><td>{row.file_name}</td><td>{formatDate(row.modified_at)}</td>
                 </tr>)}</tbody>

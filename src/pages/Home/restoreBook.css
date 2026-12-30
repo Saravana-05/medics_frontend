@@ -21,7 +21,7 @@
   position:absolute; top:12px; right:14px; width:29px; height:29px; padding:0; display:grid; place-items:center;
 }
 .restore-shell .restore-body { display:flex; flex-direction:column; gap:10px; padding:10px 14px; }
-.restore-gate { flex:none; display:grid; grid-template-columns:minmax(0,1fr) 107px; gap:10px; }
+.restore-gate { flex:none; display:grid; grid-template-columns:minmax(0,1fr) 132px; gap:10px; }
 .restore-pad,.restore-box,.restore-list { border:1px solid #cdd8d7; background:#f4f7f6; min-width:0; }
 .restore-pad { padding:9px 10px; }
 .restore-gate-fields {
@@ -67,8 +67,7 @@
 .restore-list tbody tr.cursor { background:#dcebf8; }
 .restore-list tr.cursor td:first-child { box-shadow:inset 3px 0 #326c9d; }
 .restore-list tbody tr.picked { background:#fff0c7; }
-.restore-list tr.restored { color:#87928f; }
-.restore-list .restored .business-name { text-decoration:line-through; }
+.restore-list tr.missing-book td { text-decoration:line-through; }
 .restore-empty { text-align:center; padding:10px; color:#586968; }
 .restore-list .restore-empty { position:absolute; inset:25px 0 0; display:grid; place-items:center; margin:0; pointer-events:none; }
 .restore-source-message { flex:none; display:grid; gap:6px; padding:8px 10px; }

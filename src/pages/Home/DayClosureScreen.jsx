@@ -7,6 +7,7 @@ import FileManagementShell from "./FileManagementShell";
 import ThreeModeIconButton from "./ThreeModeIconButton";
 import "./dayClosure.css";
 
+const EXPIRED = "Session expired — please validate Super Password again";
 const TRANSACTED = 'Transaction has been made for the current Shift/Date. Cannot opt "Previous" at this level.';
 const labels = { shift: "Shift", day: "Day", year: "Year" };
 const pad = value => String(value).padStart(2, "0");
@@ -25,6 +26,7 @@ async function closureRequest(code, token, data, signal) {
     body: data ? JSON.stringify(data) : undefined,
   });
   const result = await response.json();
+  if (response.status === 401 || response.status === 403) throw new Error(EXPIRED);
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Day Closure request failed.");
   return result;
 }
@@ -79,6 +81,7 @@ export default function DayClosureScreen({ onDismiss }) {
       setSettingsDraft({ ...live, current_date: displayDate(live.current_date) });
       settingsDialog.current.showModal();
     } catch (error) {
+      if (error.message === EXPIRED) setToken("");
       setMessage(error.message);
       setFailed(true);
     } finally {
@@ -120,17 +123,17 @@ export default function DayClosureScreen({ onDismiss }) {
         body: JSON.stringify(fields),
       });
       const result = await response.json();
+      if (response.status === 401 || response.status === 403) throw new Error(EXPIRED);
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Settings update failed.");
       setState(result);
       if (changed) {
-        setToken("");
         setPassword("");
-        setPasswordStatus("");
         setMessage("");
         setFailed(false);
       }
       closeSettings();
     } catch (error) {
+      if (error.message === EXPIRED) setToken("");
       setSettingsError(error.message);
     } finally {
       setBusy(false);
@@ -166,16 +169,18 @@ export default function DayClosureScreen({ onDismiss }) {
 
   async function validate(event) {
     event.preventDefault();
-    if (busy || token) return;
+    if (busy || (token && !password.trim())) return;
     setBusy(true);
     try {
       const result = await restoreRequest("/authorize", { data: { password } });
       setToken(result.token);
+      setPassword("");
       setPasswordStatus("Super Password validated");
       setMessage("");
       setFailed(false);
-    } catch {
-      setPasswordStatus("Invalid Super Password");
+    } catch (error) {
+      if (error.status === 403) setToken("");
+      setPasswordStatus(error.status === 403 ? "Invalid Super Password" : error.message);
       requestAnimationFrame(() => { passwordInput.current?.focus(); passwordInput.current?.select(); });
     } finally { setBusy(false); }
   }
@@ -198,6 +203,7 @@ export default function DayClosureScreen({ onDismiss }) {
         : mode === "shift" ? "Shift advanced to " + pad(result.current_shift) + "."
           : mode === "day" ? "Date advanced to " + displayDate(result.current_date) + "." : "Financial year advanced.");
     } catch (error) {
+      if (error.message === EXPIRED) setToken("");
       setMessage(error.message);
       setFailed(true);
     } finally { setBusy(false); }
@@ -225,16 +231,11 @@ export default function DayClosureScreen({ onDismiss }) {
         {state && !state.free_dayclose && <form className="dc-box dc-password" onSubmit={validate}>
           <div className="super-password-row"><div className="super-password-input"><label htmlFor="closure-password">Super Password</label>
           <input ref={passwordInput} id="closure-password" onKeyDown={submitSuperPasswordOnEnter} type="password" maxLength={10} placeholder="Enter password" autoComplete="off" value={password}
-            disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setPasswordStatus(""); }}/></div>
-          <ThreeModeIconButton type="submit" family="go" disabled={busy || Boolean(token)}
+            readOnly={busy} onChange={event => { setPassword(event.target.value); setPasswordStatus(""); }}/></div>
+          <ThreeModeIconButton type="submit" family="go" disabled={busy || (Boolean(token) && !password.trim())}
             title={token ? "Super Password validated" : "Validate Super Password"}
             ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
-            onClick={event => {
-              if (password.trim()) return;
-              event.preventDefault();
-              setPasswordStatus("Invalid Super Password");
-              passwordInput.current?.focus();
-            }} /></div>
+            /></div>
           <span role="status" className={"dc-password-status" + (token ? " dc-sr-only" : passwordStatus === "Invalid Super Password" ? " dc-error" : "")}>{passwordStatus || "Can proceed only with valid password"}</span>
         </form>}
         <div className="dc-tabs" role="tablist" aria-label="Closure type">

@@ -68,14 +68,16 @@ export default function BookEditScreen({ deleting, onDismiss }) {
 
   async function validate(event) {
     event.preventDefault();
-    if (!state || busy || token) return;
+    if (!state || busy || (token && !password.trim())) return;
     setBusy(true);
     try {
       const result = await restoreRequest("/authorize", { data: { password } });
       setToken(result.token);
+      setPassword("");
       setMessage("Super Password validated");
       setError(false);
     } catch (failure) {
+      if (failure.status === 403) setToken("");
       setMessage(failure.message);
       setError(true);
       requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
@@ -122,12 +124,12 @@ export default function BookEditScreen({ deleting, onDismiss }) {
     <div className="fm-form">
       <div className="fm-body">
         <form className="super-password-row fm-block" onSubmit={validate}>
-          <div className="super-password-input"><label htmlFor="edit-password">Super Password</label><input id="edit-password" onKeyDown={submitSuperPasswordOnEnter} ref={input} type="password" maxLength={10} autoComplete="off" value={password} disabled={busy || Boolean(token)} onChange={event => { setPassword(event.target.value); setMessage(""); }}/></div>
-          <ThreeModeIconButton type="submit" family="go" disabled={busy || !state || Boolean(token)}
+          <div className="super-password-input"><label htmlFor="edit-password">Super Password</label><input id="edit-password" onKeyDown={submitSuperPasswordOnEnter} ref={input} type="password" maxLength={10} autoComplete="off" value={password} readOnly={busy} onChange={event => { setPassword(event.target.value); setMessage(""); }}/></div>
+          <ThreeModeIconButton type="submit" family="go" disabled={busy || !state || (Boolean(token) && !password.trim())}
             title={token ? "Super Password validated" : "Validate Super Password"}
             ariaLabel={token ? "Super Password validated" : "Validate Super Password"}
             onClick={event => {
-              if (password.trim()) return;
+              if (token || password.trim()) return;
               event.preventDefault();
               setError(true);
               setMessage("Invalid Super Password");

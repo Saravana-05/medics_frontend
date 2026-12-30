@@ -154,8 +154,8 @@ function Field({ label, children }) {
 function SummaryCell({ label, value, tone }) {
   return <div className="opa-summary-cell"><span>{label}</span><strong style={tone ? { color: tone } : undefined}>{value || "-"}</strong></div>;
 }
-function IconButton({ title, children, onClick, danger = false, disabled = false }) {
-  return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={onClick} className="opa-icon-button" data-danger={danger || undefined}>{children}</button>;
+function IconButton({ title, children, onClick, danger = false, disabled = false, actionIcon, active = false }) {
+  return <button type="button" title={title} aria-label={title} aria-disabled={disabled ? "true" : undefined} data-opa-label={title} data-opa-icon={actionIcon} disabled={disabled} onClick={onClick} className={`opa-icon-button${active ? " action-active" : ""}`} data-danger={danger || undefined}><span aria-hidden="true">{children}</span></button>;
 }
 
 function SlotGrid({ slots, selectedToken, onSelect, onStatus, onPatient, actionMenu, setActionMenu, onMovePatient, allowEdit = true }) {
@@ -176,7 +176,7 @@ function SlotGrid({ slots, selectedToken, onSelect, onStatus, onPatient, actionM
             <div><span className={`opa-status-chip ${slot.status}`}>{slot.statusLabel || slot.status}</span></div>
             <div><input value={slot.patient} disabled={!allowEdit || ["break", "buffer"].includes(slot.status)} placeholder={slot.status === "break" ? "Tea Break" : slot.status === "buffer" ? "Buffer time" : slot.status === "hold" ? "On hold" : "--"} onClick={event => event.stopPropagation()} onChange={event => onPatient?.(slot.token, event.target.value)} /></div>
             <div className="opa-slot-action-cell">
-              <IconButton title={`Actions for token ${slot.token}`} onClick={event => { event.stopPropagation(); setActionMenu?.(actionMenu === slot.token ? null : slot.token); }}><MoreHorizontal size={16} /></IconButton>
+              <IconButton title={`Actions for token ${slot.token}`} actionIcon="25_Options_3B" active={actionMenu === slot.token} onClick={event => { event.stopPropagation(); setActionMenu?.(actionMenu === slot.token ? null : slot.token); }}><MoreHorizontal size={16} /></IconButton>
               {actionMenu === slot.token && (
                 <div className="opa-popover" onClick={event => event.stopPropagation()}>
                   <button type="button" onClick={() => onStatus?.(slot.token, "booked")}>Book / Change Patient</button>
@@ -324,10 +324,10 @@ function AppointmentSlotsPanel({ doctor, date, slots, selectedToken, onSelect, o
                 <span>{checkup}</span>
                 <span></span>
                 <span className="slot-actions">
-                  <button type="button" title="Cancelled" aria-label="Cancel slot" disabled={!slot.patient} onClick={event => { event.stopPropagation(); onAction(slot, "cancelled"); }}>⊘</button>
-                  <button type="button" title="Absent" aria-label="Mark absent" disabled={!slot.patient} onClick={event => { event.stopPropagation(); onAction(slot, "absent"); }}>×</button>
-                  <button type="button" title={slot.status === "unavailable" ? "Release unavailable time" : "Insert unavailable slot time"} onClick={event => { event.stopPropagation(); onAction(slot, "unavailable"); }}><Pencil size={11} /></button>
-                  <button type="button" title="Edit slot" aria-label="Edit slot" onClick={event => { event.stopPropagation(); onAction(slot, "edit"); }}>+</button>
+                  <button type="button" title="Cancel slot" aria-label="Cancel slot" data-opa-label="Cancel slot" data-opa-icon="09_Cancel_2D" disabled={!slot.patient} aria-disabled={!slot.patient ? "true" : undefined} onClick={event => { event.stopPropagation(); onAction(slot, "cancelled"); }}>⊘</button>
+                  <button type="button" title="Mark absent" aria-label="Mark absent" data-opa-label="Mark absent" data-opa-icon="12_Close_2E" disabled={!slot.patient} aria-disabled={!slot.patient ? "true" : undefined} onClick={event => { event.stopPropagation(); onAction(slot, "absent"); }}>×</button>
+                  <button type="button" title={slot.status === "unavailable" ? "Release unavailable time" : "Insert unavailable slot time"} data-opa-label={slot.status === "unavailable" ? "Release unavailable time" : "Insert unavailable slot time"} data-opa-icon="07_Modify_2H" onClick={event => { event.stopPropagation(); onAction(slot, "unavailable"); }}><Pencil size={11} /></button>
+                  <button type="button" title="Edit slot" aria-label="Edit slot" data-opa-label="Edit slot" data-opa-icon="07_Modify_2H" onClick={event => { event.stopPropagation(); onAction(slot, "edit"); }}>+</button>
                 </span>
               </div>
               {slot.history?.map((entry, index) => (
@@ -364,7 +364,7 @@ function PreviousInformationExact({ patient }) {
     <section className="opa-flow-panel opa-previous-panel">
       <div className="opa-flow-title">
         <div><h2>Previous Information</h2><p>3 Entries Recorded</p></div>
-        <div className="opa-prev-buttons"><button type="button">☷ Filter</button><button type="button">⌕ Search Entries</button></div>
+        <div className="opa-prev-buttons"><button type="button" title="Filter" aria-label="Filter" data-opa-label="Filter" data-opa-icon="25_Options_3B">☷ Filter</button><button type="button" title="Search Entries" aria-label="Search Entries" data-opa-label="Search Entries" data-opa-icon="17_Search_3A">⌕ Search Entries</button></div>
       </div>
       <div className="opa-prev-patient-line"><strong>Patient:</strong> {patient.name}</div>
       <div className="opa-prev-grid-exact">
@@ -642,12 +642,12 @@ function AppointmentTab({ booking, setBooking, patient, setPatient, slots, setSl
         <div className="opa-booking-head">
           <h2>Booking</h2>
           <div className="opa-booking-actions">
-            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startNew} disabled={mode !== "idle"}>New</button>
-            <button type="button" className={mode === "idle" ? "active" : ""} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-            <button type="button" className="opa-modify-button" aria-pressed={mode === "modify"} onClick={startModify} disabled={!canModify}>Modify</button>
-            <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || bookingPending}>Cancel</button>
-            <button type="button" onClick={save} disabled={!canEdit || bookingPending}>Save</button>
-            <button type="button" className="add" title="Add" aria-label="Add appointment slots" onClick={addSlots}><Plus size={15} /></button>
+            <button type="button" className={mode === "idle" ? "active" : ""} title="New" aria-label="New" data-opa-label="New" data-opa-icon="01_New_2G" onClick={startNew} disabled={mode !== "idle"}>New</button>
+            <button type="button" className={mode === "idle" ? "active" : ""} title="Select" aria-label="Select" data-opa-label="Select" data-opa-icon="05_Select_2C" onClick={startSelect} disabled={mode !== "idle"}>Select</button>
+            <button type="button" className="opa-modify-button" title="Modify" aria-label="Modify" data-opa-label="Modify" data-opa-icon="07_Modify_2H" aria-pressed={mode === "modify"} onClick={startModify} disabled={!canModify}>Modify</button>
+            <button type="button" className="opa-cancel-button" title="Cancel" aria-label="Cancel" data-opa-label="Cancel" data-opa-icon="09_Cancel_2D" onClick={cancel} disabled={mode === "idle" || bookingPending}>Cancel</button>
+            <button type="button" title="Save" aria-label="Save" data-opa-label="Save" data-opa-icon="10_Save_2A" onClick={save} disabled={!canEdit || bookingPending}>Save</button>
+            <button type="button" className="add" title="Add appointment slots" aria-label="Add appointment slots" data-opa-label="Add appointment slots" data-opa-icon="02_Add_2G" onClick={addSlots}><Plus size={15} /></button>
           </div>
         </div>
         {bookingPending && <p role="status">Updating appointment…</p>}
@@ -993,11 +993,11 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
           <div className="opa-reported-head">
             <strong>Reported Info</strong>
             <div className="opa-reported-actions">
-              <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startNew} disabled={mode !== "idle"}>New</button>
-              <button type="button" className={mode === "idle" ? "active" : undefined} onClick={startSelect} disabled={mode !== "idle"}>Select</button>
-              <button type="button" className="opa-modify-button" aria-pressed={mode === "editing"} onClick={startModify} disabled={!canModify}>Modify</button>
-              <button type="button" className="opa-cancel-button" onClick={cancel} disabled={mode === "idle" || pending}>Cancel</button>
-              <button type="button" onClick={save} disabled={pending || !showDetails || !canEdit || !selectedRow?.patient}>Save</button>
+              <button type="button" className={mode === "idle" ? "active" : undefined} title="New" aria-label="New" data-opa-label="New" data-opa-icon="01_New_2G" onClick={startNew} disabled={mode !== "idle"}>New</button>
+              <button type="button" className={mode === "idle" ? "active" : undefined} title="Select" aria-label="Select" data-opa-label="Select" data-opa-icon="05_Select_2C" onClick={startSelect} disabled={mode !== "idle"}>Select</button>
+              <button type="button" className="opa-modify-button" title="Modify" aria-label="Modify" data-opa-label="Modify" data-opa-icon="07_Modify_2H" aria-pressed={mode === "editing"} onClick={startModify} disabled={!canModify}>Modify</button>
+              <button type="button" className="opa-cancel-button" title="Cancel" aria-label="Cancel" data-opa-label="Cancel" data-opa-icon="09_Cancel_2D" onClick={cancel} disabled={mode === "idle" || pending}>Cancel</button>
+              <button type="button" title="Save" aria-label="Save" data-opa-label="Save" data-opa-icon="10_Save_2A" onClick={save} disabled={pending || !showDetails || !canEdit || !selectedRow?.patient}>Save</button>
             </div>
           </div>
 
@@ -1128,7 +1128,7 @@ function PreliminaryCheckupTab({ booking, setBooking }) {
           <section className="opa-prev-info-exact opa-prelim-previous" aria-busy={Boolean(historyToken && !history && !historyError)}>
             <div className="opa-prev-exact-head">
               <div><h2>Previous Information</h2><p>{entries.length} Entries Recorded</p></div>
-              <div className="opa-prev-exact-actions"><button type="button" disabled={!entries.length} aria-expanded={historySearchOpen} onClick={() => { setHistorySearchOpen(!historySearchOpen); setHistoryQuery(""); }}>Search Entries</button></div>
+              <div className="opa-prev-exact-actions"><button type="button" title="Search Entries" aria-label="Search Entries" data-opa-label="Search Entries" data-opa-icon="17_Search_3A" disabled={!entries.length} aria-expanded={historySearchOpen} onClick={() => { setHistorySearchOpen(!historySearchOpen); setHistoryQuery(""); }}>Search Entries</button></div>
             </div>
             <div className="opa-prev-patient">Patient: <span>{selectedRow?.patient || "—"}</span></div>
             {historySearchOpen && <input type="search" aria-label="Search previous information" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} />}
@@ -1475,7 +1475,7 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
   return (
     <div className={`slot-options-app opa-slot-structure ${isNew ? "slot-options-new" : ""}`} data-slot-pick={slotPickMode || undefined} data-break-confirmed={isNew && breakConfirmed ? "true" : undefined} data-session-ready={isReadyForSessions ? "true" : undefined}>
       <section className="slot-options-panel">
-        <header className="slot-options-head"><h2>Slot Options</h2><div><button type="button" disabled={saving || isNew || isSelecting || isModifying} onClick={startNew}>New</button><button type="button" disabled={saving || isSelecting || isModifying || Boolean(slotPickMode)} onClick={startSelect}>Select</button><button type="button" aria-pressed={isModifying} disabled={saving || isModifying || !isSelecting || !structureShown || !selectedId} onClick={startModify}>Modify</button><button type="button" disabled={saving || !isSelecting || !structureShown || !selectedId} onClick={removeSelected}>Delete</button><button type="button" disabled={saving || (mode === "idle" && !slotPickMode)} onClick={() => cancelDialog.current?.showModal()}>Cancel</button></div></header>
+        <header className="slot-options-head"><h2>Slot Options</h2><div><button type="button" title="New" aria-label="New" data-opa-label="New" data-opa-icon="01_New_2G" disabled={saving || isNew || isSelecting || isModifying} onClick={startNew}>New</button><button type="button" title="Select" aria-label="Select" data-opa-label="Select" data-opa-icon="05_Select_2C" disabled={saving || isSelecting || isModifying || Boolean(slotPickMode)} onClick={startSelect}>Select</button><button type="button" title="Modify" aria-label="Modify" data-opa-label="Modify" data-opa-icon="07_Modify_2H" aria-pressed={isModifying} disabled={saving || isModifying || !isSelecting || !structureShown || !selectedId} onClick={startModify}>Modify</button><button type="button" title="Delete" aria-label="Delete" data-opa-label="Delete" data-opa-icon="08_Delete_2E" disabled={saving || !isSelecting || !structureShown || !selectedId} onClick={removeSelected}>Delete</button><button type="button" title="Cancel" aria-label="Cancel" data-opa-label="Cancel" data-opa-icon="09_Cancel_2D" disabled={saving || (mode === "idle" && !slotPickMode)} onClick={() => cancelDialog.current?.showModal()}>Cancel</button></div></header>
         <div className="slot-options-body">
           {slotError && <p role="alert">{slotError}</p>}
           {slotNotice && <p role="status">{slotNotice}</p>}
@@ -1532,9 +1532,9 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
       <section className="slot-operations-panel-react"><header><h2>Slot Operations</h2></header><div className="slot-operations-body-react">
         {operationsError && <p role="alert">{operationsError}</p>}
         {operationsNotice && <p role="status">{operationsNotice}</p>}
-        <section><h3>Reported Time <button type="button" disabled={saving} onClick={() => saveOperations({ reportedDuration }, "Reported time saved.")}>Set</button></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input aria-label="Reported time duration" value={reportedDuration} disabled={saving} onChange={event => setReportedDuration(event.target.value)} /></div></section>
+        <section><h3>Reported Time <button type="button" title="Save" aria-label="Save reported time" data-opa-label="Save reported time" data-opa-icon="10_Save_2A" disabled={saving} onClick={() => saveOperations({ reportedDuration }, "Reported time saved.")}>Set</button></h3><div className="reported-duration"><span>Reported Time Duration<small>(Minutes before Appointment Time)</small></span><input aria-label="Reported time duration" value={reportedDuration} disabled={saving} onChange={event => setReportedDuration(event.target.value)} /></div></section>
         <section>
-          <h3>Reminders to Patient <button type="button" disabled={saving} onClick={() => saveOperations({ reminders, messages }, "Reminders saved.")}>Save</button></h3>
+          <h3>Reminders to Patient <button type="button" title="Save" aria-label="Save reminders" data-opa-label="Save reminders" data-opa-icon="10_Save_2A" disabled={saving} onClick={() => saveOperations({ reminders, messages }, "Reminders saved.")}>Save</button></h3>
           <div className="reminder-grid">
             <div className="reminder-row reminder-head"><span></span><span>At</span><span>When</span><span>Message Actions</span></div>
             {["Immediately on Confirmation", "On the Appointment Day morning", "Before Reported Time", "Before Reported Time", "Immediately after Reporting"].map((label, index) => (
@@ -1542,7 +1542,7 @@ function SlotStructureTab({ structures, setStructures, operations, setOperations
                 <span>Reminder-{index + 1}</span>
                 <input aria-label={`Reminder ${index + 1} time`} value={reminders[index]} disabled={saving} onChange={event => setReminders(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
                 <b>{label}</b>
-                <em><button type="button" aria-label="Create reminder message" onClick={() => setMessageEditor({ index, editing: true })}>+</button><button type="button" aria-label="View reminder message" onClick={() => setMessageEditor({ index, editing: false })}>◎</button><button type="button" aria-label="Modify reminder message" onClick={() => setMessageEditor({ index, editing: true })}><Pencil size={12} /></button><button type="button" aria-label="Clear reminder message" onClick={() => { changeMessage(index, ""); setMessageEditor(null); }}>×</button></em>
+                <em><button type="button" title="Create reminder message" aria-label="Create reminder message" data-opa-label="Create reminder message" data-opa-icon="02_Add_2G" onClick={() => setMessageEditor({ index, editing: true })}>+</button><button type="button" title="View reminder message" aria-label="View reminder message" data-opa-label="View reminder message" data-opa-icon="06_View_2F" onClick={() => setMessageEditor({ index, editing: false })}>◎</button><button type="button" title="Modify reminder message" aria-label="Modify reminder message" data-opa-label="Modify reminder message" data-opa-icon="07_Modify_2H" onClick={() => setMessageEditor({ index, editing: true })}><Pencil size={12} /></button><button type="button" title="Clear reminder message" aria-label="Clear reminder message" data-opa-label="Clear reminder message" data-opa-icon="24_Clear_1H" onClick={() => { changeMessage(index, ""); setMessageEditor(null); }}>×</button></em>
               </div>
             ))}
           </div>
@@ -1780,8 +1780,8 @@ function FixDateToDoctorTab({ structures, setStructures }) {
     <div className="slot-options-app tab4-fix-date-app">
       <section className="slot-options-panel">
         <header className="slot-options-head"><h2>Date Options</h2><div>
-          <button type="button" disabled={selecting || requestPending} onClick={startDateSelection}>Select</button>
-          <button type="button" disabled={!selecting || requestPending} onClick={() => { setSelecting(false); setDateError(""); setDateNotice(""); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
+          <button type="button" title="Select" aria-label="Select" data-opa-label="Select" data-opa-icon="05_Select_2C" disabled={selecting || requestPending} onClick={startDateSelection}>Select</button>
+          <button type="button" title="Cancel" aria-label="Cancel" data-opa-label="Cancel" data-opa-icon="09_Cancel_2D" disabled={!selecting || requestPending} onClick={() => { setSelecting(false); setDateError(""); setDateNotice(""); setDoctor("<ALL>"); chooseStructure(defaultStructure?.id || ""); }}>Cancel</button>
         </div></header>
         <div className="slot-options-body">
           {dateError && <p role="alert">{dateError}</p>}
@@ -1877,6 +1877,7 @@ export default function OPAppointmentsScreen() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("Appointment");
   const contentRef = useRef(null);
+  const iconRootRef = useRef(null);
   const [patient, setPatient] = useState(null);
   const [booking, setBooking] = useState(createInitialBooking);
   const [slots, setSlots] = useState([]);
@@ -1907,12 +1908,85 @@ export default function OPAppointmentsScreen() {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
   }, [activeTab]);
 
+  useEffect(() => {
+    const root = iconRootRef.current;
+    if (!root) return undefined;
+
+    let hoveredIcon = null;
+    const hoverTarget = document.createElement("span");
+    hoverTarget.hidden = true;
+    hoverTarget.style.cssText = "position:fixed;z-index:30001;cursor:not-allowed;pointer-events:auto";
+    hoverTarget.addEventListener("pointerleave", () => { hoverTarget.hidden = true; });
+    document.body.appendChild(hoverTarget);
+
+    function updateIconLabels() {
+      for (const button of root.querySelectorAll("button[data-opa-icon]")) {
+        const active = button.matches(".action-active, .active, [aria-pressed=\"true\"], [aria-selected=\"true\"], :enabled:active");
+        const locked = button.disabled || button.closest("[inert]");
+        const label = button.dataset.opaLabel + (active ? "-Active" : locked ? "-Disabled" : "");
+        if (button.title !== label) button.title = label;
+        if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+        button.toggleAttribute("data-opa-parent-dimmed", Boolean(button.parentElement?.closest(".is-locked, [aria-disabled=\"true\"], [inert]")));
+      }
+      if (!hoverTarget.hidden && (!hoveredIcon?.isConnected ||
+          (!hoveredIcon.disabled && !hoveredIcon.closest("[inert]")) || !hoveredIcon.getClientRects().length)) {
+        hoverTarget.hidden = true;
+      }
+      if (!hoverTarget.hidden) hoverTarget.title = hoveredIcon.title;
+    }
+
+    const observer = new MutationObserver(updateIconLabels);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["disabled", "inert", "class", "aria-disabled", "aria-pressed", "aria-selected", "title", "aria-label"],
+    });
+    updateIconLabels();
+
+    const refreshLabels = () => queueMicrotask(updateIconLabels);
+    for (const event of ["focusin", "focusout", "pointerdown", "pointerup", "pointercancel"]) {
+      root.addEventListener(event, refreshLabels, true);
+    }
+    root.addEventListener("scroll", () => { hoverTarget.hidden = true; }, true);
+    const showDisabledTooltip = event => {
+      if (event.target === hoverTarget || event.target.closest?.("button")) return;
+      for (const button of root.querySelectorAll("button[data-opa-icon]")) {
+        if (!button.disabled && !button.closest("[inert]")) continue;
+        const rect = button.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX >= rect.right ||
+            event.clientY < rect.top || event.clientY >= rect.bottom) continue;
+        hoveredIcon = button;
+        hoverTarget.title = button.title;
+        Object.assign(hoverTarget.style, {
+          left: rect.left + "px",
+          top: rect.top + "px",
+          width: rect.width + "px",
+          height: rect.height + "px",
+        });
+        hoverTarget.hidden = false;
+        return;
+      }
+    };
+    root.addEventListener("pointermove", showDisabledTooltip, true);
+
+    return () => {
+      observer.disconnect();
+      for (const event of ["focusin", "focusout", "pointerdown", "pointerup", "pointercancel"]) {
+        root.removeEventListener(event, refreshLabels, true);
+      }
+      root.removeEventListener("pointermove", showDisabledTooltip, true);
+      hoverTarget.remove();
+    };
+  }, []);
+
   return (
     <FileManagementShell workspaceOnly isolatedWorkspace onMainMenu={() => navigate("/main-menu-2")}>
-    <div style={{ flex: 1, minHeight: 0, height: "auto" }} className="op-appointments-screen opa-shared-shell opa-appointment-reference">
+    <div ref={iconRootRef} style={{ flex: 1, minHeight: 0, height: "auto" }} className="op-appointments-screen opa-shared-shell opa-appointment-reference">
       <style>{styles}</style>
       <style>{appointmentFlowStyles}</style>
       <style>{preliminaryFlowStyles}</style>
+      <style>{actionIconStyles}</style>
       <div className="opa-window">
         <nav className="opa-tabs" aria-label="Appointment sections">
           {TABS.map((tab, index) => (
@@ -1935,7 +2009,7 @@ export default function OPAppointmentsScreen() {
       {appointmentDialog && (
         <div className="opa-modal" role="dialog" aria-modal="true" aria-labelledby="opa-appointment-dialog-title">
           <section className="opa-confirm-card">
-            <button type="button" className="opa-confirm-close" aria-label="Close appointment dialog" onClick={() => setAppointmentDialog(null)}><X size={16} /></button>
+            <button type="button" className="opa-confirm-close" aria-label="Close appointment dialog" title="Close" data-opa-label="Close" data-opa-icon="12_Close_2E" onClick={() => setAppointmentDialog(null)}><X size={16} /></button>
             <div className="opa-confirm-head">
               {appointmentDialog === "confirmation" && <Check size={32} />}
               <div>
@@ -1957,11 +2031,11 @@ export default function OPAppointmentsScreen() {
             </div>
             <footer className="opa-confirm-actions">
               {appointmentDialog === "details" ? (
-                <button type="button" onClick={() => setAppointmentDialog(null)}>Close</button>
+                <button type="button" title="Close" aria-label="Close" data-opa-label="Close" data-opa-icon="12_Close_2E" onClick={() => setAppointmentDialog(null)}>Close</button>
               ) : (
                 <>
-                  <button type="button" onClick={() => setAppointmentDialog("details")}>View Appointment</button>
-                  <button type="button" className="primary" onClick={() => {
+                  <button type="button" title="View Appointment" aria-label="View Appointment" data-opa-label="View Appointment" data-opa-icon="06_View_2F" onClick={() => setAppointmentDialog("details")}>View Appointment</button>
+                  <button type="button" className="primary" title="New Appointment" aria-label="New Appointment" data-opa-label="New Appointment" data-opa-icon="01_New_2G" onClick={() => {
                     setAppointmentDialog(null);
                     setPatient(null);
                     setSlots([]);
@@ -2130,4 +2204,102 @@ const preliminaryFlowStyles = `
 .preliminary-checkup-app .opa-prev-drawer.open{transform:none}
 .preliminary-checkup-app .opa-prev-drawer .opa-prev-exact-scroll{height:696px}
 
+`;
+
+const actionIconStyles = `
+.op-appointments-screen button[data-opa-icon] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent var(--opa-action-icon) center / contain no-repeat !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 1;
+  filter: none;
+}
+.op-appointments-screen :is(.opa-booking-actions, .opa-reported-actions, .slot-options-head, .opa-confirm-actions, .opa-prev-buttons, .opa-prev-exact-actions) button[data-opa-icon],
+.op-appointments-screen .slot-operations-body-react h3 button[data-opa-icon],
+.op-appointments-screen button.opa-confirm-close[data-opa-icon] {
+  display: inline-flex;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}
+.op-appointments-screen button[data-opa-icon] :is(svg, span) {
+  visibility: hidden;
+}
+.op-appointments-screen button[data-opa-icon]:enabled:active,
+.op-appointments-screen button[data-opa-icon]:is(.action-active, .active, [aria-pressed="true"], [aria-selected="true"]) {
+  opacity: 1;
+  filter: none;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.op-appointments-screen button[data-opa-icon]:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+  opacity: 1 !important;
+  filter: none !important;
+  overflow: hidden;
+}
+.op-appointments-screen button[data-opa-icon]:disabled:not(.action-active, .active, [aria-pressed="true"], [aria-selected="true"]) {
+  box-shadow: none;
+}
+.op-appointments-screen button[data-opa-icon]:disabled:not(.action-active, .active, [aria-pressed="true"], [aria-selected="true"]):not([data-opa-parent-dimmed="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  border-radius: 0;
+  outline: 1px solid #999a9c;
+  outline-offset: -4px;
+}
+.op-appointments-screen button[data-opa-icon="01_New_2G"] {
+  --opa-action-icon: url("/icons/01_New_2G_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="02_Add_2G"] {
+  --opa-action-icon: url("/icons/02_Add_2G_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="05_Select_2C"] {
+  --opa-action-icon: url("/icons/05_Select_2C_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="06_View_2F"] {
+  --opa-action-icon: url("/icons/06_View_2F_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="07_Modify_2H"] {
+  --opa-action-icon: url("/icons/07_Modify_2H_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="08_Delete_2E"] {
+  --opa-action-icon: url("/icons/08_Delete_2E_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="09_Cancel_2D"] {
+  --opa-action-icon: url("/icons/09_Cancel_2D_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="10_Save_2A"] {
+  --opa-action-icon: url("/icons/10_Save_2A_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="12_Close_2E"] {
+  --opa-action-icon: url("/icons/12_Close_2E_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="13_Go_1F"] {
+  --opa-action-icon: url("/icons/13_Go_1F_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="17_Search_3A"] {
+  --opa-action-icon: url("/icons/17_Search_3A_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="24_Clear_1H"] {
+  --opa-action-icon: url("/icons/24_Clear_1H_Enabled.png");
+}
+.op-appointments-screen button[data-opa-icon="25_Options_3B"] {
+  --opa-action-icon: url("/icons/25_Options_3B_Enabled.png");
+}
 `;

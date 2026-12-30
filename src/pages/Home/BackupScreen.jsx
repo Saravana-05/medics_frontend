@@ -3,8 +3,9 @@ import ThreeModeIconButton from "./ThreeModeIconButton";
 import {
   backupAllData,
   backupCurrentYearBook,
-  copyBackupFile,
-  downloadServerBackup,
+  checkBackupDownload,
+  downloadBackup,
+  formatDataStatus,
   getBackupDrives,
   getBackupHistory,
   getBackupStatus,
@@ -14,9 +15,6 @@ import {
 } from "../../services/bookService";
 import FileManagementShell from "./FileManagementShell";
 import "./backupScreen.css";
-
-const COPY_DISABLED = "File can be copied in Clipboard after backup creation";
-const COPY_ENABLED = "Copy File in Clipboard";
 
 function formatDateTime(value) {
   const d = value instanceof Date ? value : new Date(value);
@@ -28,15 +26,7 @@ function formatDateTime(value) {
 function statusClassName(statusText) {
   if (statusText === "Last & Live") return "fm-status-text-live";
   if (statusText === "Overwritten") return "fm-status-text-overwritten";
-  return "fm-status-text-unavailable";
-}
-
-function formatDriveOption(item) {
-  if (item.letter === "SERVER") return "Server Storage";
-  const parts = [`${item.letter}:`];
-  if (item.label) parts.push(item.label);
-  if (item.is_removable) parts.push("(USB)");
-  return parts.join(" ");
+  return "fm-status-text-no-information";
 }
 
 export default function BackupScreen({ scope = "current_book", onDismiss }) {
@@ -49,14 +39,17 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   const [drive, setDrive] = useState("");
   const [status, setStatus] = useState(null);
   const [records, setRecords] = useState([]);
+  const [overwritten, setOverwritten] = useState(null);
+  const historyRows = overwritten && records[0]?.drive === overwritten.drive
+    ? [records[0], overwritten, ...records.slice(1)]
+    : records;
   const [logs, setLogs] = useState([{ message: "Select the Drive you want to take Backup.", kind: "info" }]);
   const [clock, setClock] = useState(() => new Date());
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [openingFolder, setOpeningFolder] = useState(false);
-  const [copyingFile, setCopyingFile] = useState(false);
-  const [copiedPath, setCopiedPath] = useState("");
-  const [createdPaths, setCreatedPaths] = useState(() => new Set());
+  const [downloading, setDownloading] = useState(false);
+  const [availableZip, setAvailableZip] = useState("");
   const [activeTab, setActiveTab] = useState("process");
   const [dataList, setDataList] = useState(null);
 
@@ -66,12 +59,13 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   const dataTabRef = useRef(null);
 
   const sourceDrive = status?.source_drive || drivesInfo.source_drive || "";
-  const serverMode = sourceDrive === "SERVER";
+  const serverMode = drive === "SERVER";
+  const suffix = serverMode ? "SERVER" : sourceDrive;
   const folderName = isAllData
-    ? (sourceDrive ? `AllBack${sourceDrive}` : "")
-    : (code && sourceDrive ? `${code}${sourceDrive}` : "");
+    ? (suffix ? `AllBack${suffix}` : "")
+    : (code && suffix ? `${code}${suffix}` : "");
   const fileName = isAllData
-    ? (sourceDrive ? `All${sourceDrive}.zip` : "")
+    ? (suffix ? `All${suffix}.zip` : "")
     : (folderName ? `${folderName}.zip` : "");
   const serverRoot = drivesInfo.drives.find(item => item.letter === "SERVER")?.root;
   const serverSeparator = serverRoot?.includes("\\") ? "\\" : "/";
@@ -80,10 +74,9 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     : drive && folderName
     ? `${drive}:\\Trident\\Skiode\\Backup\\E-medix\\${folderName}\\`
     : "";
-  const fullZipPath = directory && fileName ? `${directory}${fileName}` : "";
-  const normalizedZipKey = fullZipPath.replace(/\\/g, "/").toLowerCase();
-  const copyEnabled = !busy && !checking && !copyingFile && Boolean(normalizedZipKey) && createdPaths.has(normalizedZipKey);
-  const copyHint = serverMode ? "Download ZIP" : copyEnabled ? COPY_ENABLED : COPY_DISABLED;
+  const zipKey = directory && fileName ? directory + fileName : "";
+  const driveMounted = drivesInfo.drives.some(item => item.letter === drive);
+  const downloadEnabled = driveMounted && !busy && !checking && !downloading && Boolean(zipKey) && availableZip === zipKey;
 
   const addMessage = useCallback((message, kind = "info") => {
     setLogs(items => [...items, { message, kind }]);
@@ -103,7 +96,6 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         : Promise.resolve({
             scope,
             ready: false,
-            status_text: "File Open & Not Ready",
             source_drive: "",
             books_count: 0,
             periods_count: 0,
@@ -128,23 +120,14 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
         return mountedLetters[0] ?? "";
       });
 
-      setCreatedPaths(prev => {
-        if (!prev.size) return prev;
-        const mountedSet = new Set(mountedLetters.map(letter => letter.toLowerCase()));
-        const next = new Set([...prev].filter(path => mountedSet.has(path.slice(0, 1))));
-        return next.size === prev.size ? prev : next;
-      });
-
       const prefix = initialSignal ? "" : `Checked ${formatDateTime(new Date()).split(" ")[1]} — `;
       addMessage(
-        prefix + (statusPayload.ready
-          ? (statusPayload.message || "Software and Data Status: File Closed & Ready.")
-          : (statusPayload.message || statusPayload.status_text || "File Open & Not Ready")),
+        prefix + (statusPayload.message || statusPayload.status_text || formatDataStatus(defaultDrive, statusPayload.ready)),
         statusPayload.ready ? "success" : "error",
       );
     } catch (failure) {
       if (!signal?.aborted) {
-        setStatus(prev => prev ? { ...prev, ready: false, status_text: "File Open & Not Ready" } : null);
+        setStatus(prev => prev ? { ...prev, ready: false } : null);
         addMessage(failure.message, "error");
       }
     } finally {
@@ -180,36 +163,17 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
   async function handleHistoryRefresh() {
     if (busy || checking || (!isAllData && !code)) return;
     setBusy(true);
+    setOverwritten(null);
     setLogs([]);
     try {
       const [drivePayload, refreshed] = await Promise.all([
         getBackupDrives(screenSignal.current),
         refreshBackupHistory(scope, code),
       ]);
-      const mountedLetters = (drivePayload?.drives ?? []).map(item => item.letter);
       setDrivesInfo({ source_drive: drivePayload?.source_drive || sourceDrive, drives: drivePayload?.drives ?? [] });
-      setDrive(previous => {
-        if (previous && mountedLetters.includes(previous)) return previous;
-        if (drivePayload?.source_drive && mountedLetters.includes(drivePayload.source_drive)) {
-          return drivePayload.source_drive;
-        }
-        return mountedLetters[0] ?? "";
-      });
-
+      setAvailableZip("");
       const nextRecords = refreshed?.records ?? [];
       setRecords(nextRecords);
-
-      // Re-evaluate session copy availability if a previously created ZIP became Unavailable.
-      setCreatedPaths(prev => {
-        if (!prev.size) return prev;
-        const unavailableKeys = new Set(
-          nextRecords
-            .filter(item => item.status === "Unavailable")
-            .map(item => `${item.destination_path.replace(/[\\/]+$/, "")}\\${item.file_name}`.replace(/\\/g, "/").toLowerCase()),
-        );
-        const next = new Set([...prev].filter(key => !unavailableKeys.has(key)));
-        return next.size === prev.size ? prev : next;
-      });
 
       addMessage(refreshed?.message || "Backup history refreshed.", "info");
     } catch (failure) {
@@ -234,43 +198,46 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     }
   }
 
-  async function handleCopyFile() {
-    if (!copyEnabled || !fullZipPath) return;
-    setCopyingFile(true);
+  useEffect(() => {
+    if (!zipKey || !driveMounted || checking || busy) return;
+    const controller = new AbortController();
+    checkBackupDownload(scope, code, drive, controller.signal).then(available => {
+      if (!controller.signal.aborted) setAvailableZip(available ? zipKey : "");
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        setAvailableZip("");
+        addMessage(error.message, "error");
+      }
+    });
+    return () => controller.abort();
+  }, [scope, code, drive, driveMounted, zipKey, checking, busy, records, addMessage]);
+
+  async function handleDownload() {
+    if (!downloadEnabled) return;
+    setDownloading(true);
     setLogs([]);
     try {
-      if (serverMode) {
-        await downloadServerBackup(scope, code, fileName);
-        addMessage("Downloaded " + fileName, "success");
-        return;
-      }
-      await copyBackupFile(fullZipPath, scope, code);
-      setCopiedPath(normalizedZipKey);
-      addMessage(`Copied ${fileName} to Windows clipboard. Paste directly into Explorer or WhatsApp.`, "success");
+      await downloadBackup(scope, code, drive, fileName);
+      addMessage("Download started for " + fileName, "success");
     } catch (failure) {
+      if (failure.status === 404) setAvailableZip("");
       addMessage(failure.message, "error");
     } finally {
-      setCopyingFile(false);
+      setDownloading(false);
     }
   }
 
   async function handleBackup(event) {
     event.preventDefault();
-    if (busy || checking || !status?.ready || !drive || (!isAllData && !code)) return;
+    if (busy || checking || !status?.ready || !driveMounted || (!isAllData && !code)) return;
     setBusy(true);
-    setCopiedPath("");
     setLogs([{ message: "Backup in progress.", kind: "info" }]);
     try {
       const result = isAllData
         ? await backupAllData(drive, user)
         : await backupCurrentYearBook(code, drive, user);
 
-      const savedPath = result.backup_zip_path.replace(/\\/g, "/").toLowerCase();
-      setCreatedPaths(prev => {
-        const next = new Set(prev);
-        next.add(savedPath);
-        return next;
-      });
+      setAvailableZip(zipKey);
 
       if (isAllData && Array.isArray(result.data_list)) {
         setDataList(result.data_list);
@@ -283,7 +250,8 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
 
       addMessage(`Backup saved to ${result.backup_zip_path}`, "success");
       addMessage("If another backup is taken at the same location, the previous Last & Live record becomes Overwritten.", "info");
-      await loadHistory();
+      setRecords(previous => [result.record, ...previous.filter(row => row.drive !== result.record.drive)]);
+      setOverwritten(result.overwritten_record ?? null);
     } catch (failure) {
       addMessage(failure.message, "error");
       setChecking(true);
@@ -348,7 +316,6 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
     </div>
   ) : null;
 
-  const isCopyChecked = copiedPath === normalizedZipKey && copyEnabled;
 
   return (
     <FileManagementShell
@@ -369,14 +336,14 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
           <div className="fm-backup-setup-row">
             <section className="fm-backup-setup-block">
               <div className="fm-backup-field">
-                <label htmlFor="dataStatus">Software and Data Status</label>
+                <label htmlFor="dataStatus">Software Location &amp; Data Status</label>
                 <div className="fm-status-controls">
                   <input
                     id="dataStatus"
                     readOnly
                     aria-readonly="true"
                     aria-live="polite"
-                    value={checking ? "Checking…" : status?.status_text ?? "File Open & Not Ready"}
+                    value={formatDataStatus(sourceDrive, status?.ready)}
                     className={status?.ready ? "fm-status-ready" : "fm-status-not-ready"}
                   />
                   <ThreeModeIconButton
@@ -393,24 +360,25 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
 
             <section className="fm-backup-setup-block fm-drive-block">
               <div className="fm-backup-field">
-                <label htmlFor="driveSelect">{serverMode ? "Storage" : "Select the Drive"}</label>
+                <label htmlFor="driveSelect">Backup Location</label>
                 <select
                   id="driveSelect"
-                  aria-label="Select the Drive"
+                  aria-label="Backup Location"
                   value={drive}
                   disabled={busy || checking || !drivesInfo.drives.length}
                   onChange={event => {
                     const nextDrive = event.target.value;
+                    setOverwritten(null);
                     setDrive(nextDrive);
-                    setCopiedPath("");
                     setLogs([]);
-                    addMessage(`Drive ${nextDrive}: selected. Backup destination updated.`, "info");
+                    addMessage(`Drive ${nextDrive === "SERVER" ? "Server" : nextDrive + ":"} selected. Backup destination updated.`, "info");
                   }}
                 >
-                  {!drivesInfo.drives.length && <option value="">No drive</option>}
+                  {drive && !driveMounted && <option value={drive} disabled>{drive}:</option>}
+                  {!drive && !drivesInfo.drives.length && <option value="">No drive</option>}
                   {drivesInfo.drives.map(item => (
                     <option key={item.letter} value={item.letter}>
-                      {formatDriveOption(item)}
+                      {item.letter === "SERVER" ? "Server" : item.letter + ":"}
                     </option>
                   ))}
                 </select>
@@ -442,20 +410,12 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
                 <label htmlFor="fileName">Backup File</label>
                 <input id="fileName" type="text" readOnly value={fileName} title={fileName} />
                 <div className="fm-field-actions">
-                  <span
-                    className={`fm-copy-hint${copyEnabled ? " is-ready" : ""}`}
-                    title={copyHint}
-                  >
-                    <ThreeModeIconButton
-                      id="copyName"
-                      family="copy"
-                      disabled={!copyEnabled}
-                      active={isCopyChecked}
-                      title={copyHint}
-                      ariaLabel={copyHint}
-                      onClick={handleCopyFile}
-                    />
-                  </span>
+                  <ThreeModeIconButton
+                    id="downloadName"
+                    family="download"
+                    disabled={!downloadEnabled}
+                    onClick={handleDownload}
+                  />
                 </div>
               </div>
 
@@ -493,33 +453,36 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
               <div className="fm-history-list" role="region" aria-label="Backup history">
                 <table className="fm-history-grid" aria-label="Backup History">
                   <colgroup>
-                    <col style={{ width: "12%" }} />
-                    <col style={{ width: "40%" }} />
-                    <col style={{ width: "18%" }} />
-                    <col style={{ width: "30%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "32%" }} />
+                    <col style={{ width: "13%" }} />
+                    <col style={{ width: "21%" }} />
+                    <col style={{ width: "25%" }} />
                   </colgroup>
                   <thead>
                     <tr>
                       <th scope="col">No.</th>
                       <th scope="col">Date-Time</th>
                       <th scope="col">Drive</th>
+                      <th scope="col">Last Data Dt</th>
                       <th scope="col">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {!records.length ? (
+                    {!historyRows.length ? (
                       <tr>
-                        <td colSpan={4} className="fm-history-empty">No backup history available.</td>
+                        <td colSpan={5} className="fm-history-empty">No backup history available.</td>
                       </tr>
                     ) : (
-                      records.map((row, index) => {
+                      historyRows.map((row, index) => {
                         const formattedDate = formatDateTime(row.backup_datetime || row.date_time);
                         const driveCol = row.drive === "SERVER" ? "Server" : row.drive ? row.drive + ":" : "";
                         return (
-                          <tr key={row.id} title={`${row.destination_path} · ${row.file_name}`}>
+                          <tr key={row === overwritten ? "overwritten" : row.id} title={`${row.destination_path} · ${row.file_name}`}>
                             <td title={String(index + 1)}>{index + 1}</td>
                             <td title={formattedDate}>{formattedDate}</td>
                             <td title={driveCol}>{driveCol}</td>
+                            <td>{row.last_data_dt || "—"}</td>
                             <td className={statusClassName(row.status)} title={row.status}>{row.status}</td>
                           </tr>
                         );
@@ -595,7 +558,7 @@ export default function BackupScreen({ scope = "current_book", onDismiss }) {
             id="backupButton"
             className="fm-btn primary"
             hidden={isAllData && activeTab === "data"}
-            disabled={!status?.ready || !drive || checking || busy || (!isAllData && !code)}
+            disabled={!status?.ready || !driveMounted || checking || busy || (!isAllData && !code)}
           >
             Backup
           </button>

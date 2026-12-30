@@ -28,7 +28,7 @@ export function mountPersonnelReference(root, storage) {
     primary: [['Staff_ID', 'Staff ID'], ['Initial', 'Initial'], ['Staff_Name', 'Name'], ['Gender', 'Gender'], ['DOB', 'Date of Birth'], ['Age', 'Age'], ['Marital_Status', 'Marital Status'], ['Blood_Group', 'Bl. Grp']],
     professional: [['Designation', 'Designation'], ['Qualification', 'Qualification'], ['Work_Status', 'Work Status'], ['Profile_Status', 'Profile Status'], ['Qualified_Discipline', 'Qual. Discipline']],
     assignment: [['Clinical_Division', 'Clinical Division'], ['Clinical_Field', 'Clinical Field'], ['Assigned_Departments', 'Assigned To'], ['Assigned_Shift', 'Assigned Shift']],
-    contact: [['Addr1', 'Address-1'], ['Addr2', 'Address-2'], ['City', 'City'], ['Pin', 'PIN'], ['State', 'State'], ['Country', 'Country'], ['Phone1', 'Phone-1'], ['Phone2', 'Phone-2'], ['Username', 'Username'], ['Latitude', 'Lat-Long'], ['Longitude', 'Longitude']],
+    contact: [['Addr1', 'Address-1'], ['Addr2', 'Address-2'], ['City', 'City'], ['Pin', 'PIN'], ['State', 'State'], ['Country', 'Country'], ['Phone1', 'Phone-1'], ['Phone2', 'Phone-2'], ['User_Group', 'Usergroup'], ['Username', 'Username'], ['Latitude', 'Lat-Long'], ['Longitude', 'Longitude']],
     care: [['Care_Of_Relationship', 'Relationship'], ['Care_Of_Name', 'C/o. Name'], ['Care_Of_Phone-1', 'C/o. Phone-1'], ['Care_Of_Phone-2', 'C/o. Phone-2']]
   };
   const current = () => records.find(r => r.Staff_ID === selected);
