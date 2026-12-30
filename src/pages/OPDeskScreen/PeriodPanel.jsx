@@ -1,11 +1,8 @@
+import { periodFromYear as formatPeriod } from "../../services/financialPeriod";
 import { useEffect, useState } from "react";
 import { Info, Loader2 } from "lucide-react";
 
 const BASE_START_YEAR = 2020;
-
-function formatPeriod(startYear) {
-  return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
-}
 
 function getCurrentPeriod() {
   const now = new Date();

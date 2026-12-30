@@ -1,3 +1,4 @@
+import { formatPeriod } from "../../services/financialPeriod";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getBooks, getLastOpenedBook, openBook } from "../../services/bookService";
@@ -14,9 +15,11 @@ export default function CompanyBooks({ onDismiss, destination } = {}) {
   const [error, setError] = useState("");
   const periodsFor = (rows, name) => rows.filter(book => book.company_name === name)
     .sort((a, b) => b.financial_year.localeCompare(a.financial_year) || b.book_code.localeCompare(a.book_code));
-  const companies = [...new Set(records.map(book => book.company_name))].sort((a, b) => a.localeCompare(b));
-  const filtered = companies.filter(name => name.toLowerCase().includes(search.trim().toLowerCase()));
-  const periods = periodsFor(records, company);
+  const query = formatPeriod(search).toLowerCase();
+  const matches = records.filter(book => book.company_name.toLowerCase().includes(query)
+    || book.financial_year.includes(query));
+  const filtered = [...new Set(matches.map(book => book.company_name))].sort((a, b) => a.localeCompare(b));
+  const periods = periodsFor(matches, company);
   const selected = filtered.includes(company) && periods.find(book => book.book_code === code);
 
   useEffect(() => {
@@ -55,19 +58,19 @@ export default function CompanyBooks({ onDismiss, destination } = {}) {
   }
 
   return <FileManagementShell title="Open Books" subtitle="Select a book and financial period."
-    onClose={dismiss} headerAction={<input aria-label="Search business names" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />}>
+    onClose={dismiss} headerAction={<input aria-label="Search business names or financial periods" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />}>
     <form className="fm-form fm-open-screen" onSubmit={submit}>
       <div className="fm-body">
         <div className="fm-two fm-open-columns">
           <section className="fm-block"><h2>Business Name <span className="fm-count">{filtered.length} Books</span></h2>
             <div className="fm-selection">{filtered.map(name => <button key={name} type="button" aria-pressed={company === name}
-              onClick={() => { setCompany(name); setCode(periodsFor(records, name)[0].book_code); }}>{name}</button>)}
+              onClick={() => { setCompany(name); setCode(periodsFor(matches, name)[0].book_code); }}>{name}</button>)}
               {!filtered.length && <p>{busy ? "Loading…" : "No books available."}</p>}
             </div>
           </section>
           <section className="fm-block"><h2>Financial Period <span className="fm-count">{filtered.includes(company) ? periods.length : 0} periods</span></h2>
             <div className="fm-selection">{filtered.includes(company) && periods.map(book => <button key={book.book_code} type="button"
-              aria-pressed={book.book_code === code} onClick={() => setCode(book.book_code)}>{book.financial_year} · {book.book_code}</button>)}</div>
+              aria-pressed={book.book_code === code} onClick={() => setCode(book.book_code)}>{book.financial_year}</button>)}</div>
           </section>
         </div>
         <fieldset className="fm-block fm-summary"><legend>Selected Book-Period</legend>{selected ? selected.company_name + " (" + selected.financial_year + ")" : "Select a book"}</fieldset>

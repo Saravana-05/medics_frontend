@@ -1,3 +1,4 @@
+import { formatPeriod } from "../../services/financialPeriod";
 import CreateBookScreen from "./CreateBookScreen";
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -24,7 +25,7 @@ function HospitalRegistration({ onDismiss } = {}) {
   const [form, setForm] = useState({ hospitalName: "", address: "", phone: "", adminName: "", username: "", password: "", confirmPassword: "" });
   const [financialYear, setFinancialYear] = useState("");
   const [startDateOverride, setStartDateOverride] = useState(null);
-  const defaultStartDate = /^\d{4}-\d{4}$/.test(financialYear.trim()) ? financialYear.trim().slice(0, 4) + "-04-01" : "";
+  const defaultStartDate = /^\d{4} -\d{2}$/.test(formatPeriod(financialYear)) ? financialYear.trim().slice(0, 4) + "-04-01" : "";
   const startDate = startDateOverride ?? defaultStartDate;
   const [error, setError] = useState("");
   const [createdBookCode, setCreatedBookCode] = useState("");
@@ -93,7 +94,7 @@ function HospitalRegistration({ onDismiss } = {}) {
             {!showRegistrationFields && (
               <div>
                 <label htmlFor="financial-year" className="text-xs font-semibold text-slate-600 mb-1 block">Financial Year *</label>
-                <Field id="financial-year" icon={Calendar} type="text" placeholder="e.g. 2025-2026" value={financialYear} onChange={(event) => { setFinancialYear(event.target.value); setStartDateOverride(null); }} disabled={submitting} required />
+                <Field id="financial-year" icon={Calendar} type="text" placeholder="e.g. 2025 -26" value={financialYear} onBlur={() => setFinancialYear(formatPeriod(financialYear))} onChange={(event) => { setFinancialYear(event.target.value); setStartDateOverride(null); }} disabled={submitting} required />
               </div>
             )}
 

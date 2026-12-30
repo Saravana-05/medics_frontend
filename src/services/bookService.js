@@ -1,3 +1,4 @@
+import { formatPeriod, normalizeBook } from "./financialPeriod";
 import axios from "axios";
 import { BOOKS_API_BASE_URL } from "../config/apiConfig";
 
@@ -15,7 +16,7 @@ const fieldLabels = {
 
 export function readActiveBook() {
   try {
-    return JSON.parse(localStorage.getItem(ACTIVE_BOOK_KEY));
+    return normalizeBook(JSON.parse(localStorage.getItem(ACTIVE_BOOK_KEY)));
   } catch {
     return null;
   }
@@ -32,7 +33,11 @@ booksApi.interceptors.request.use((config) => {
   return config;
 });
 
-booksApi.interceptors.response.use(undefined, (error) => {
+booksApi.interceptors.response.use(response => {
+  if (Array.isArray(response.data)) response.data.forEach(normalizeBook);
+  else normalizeBook(response.data);
+  return response;
+}, (error) => {
   if (axios.isCancel(error)) throw error;
   const detail = error.response?.data?.detail;
   if (error.response?.status === 409 && detail?.conflict_type === "overwrite_required") {
@@ -59,7 +64,7 @@ export async function getBooks(signal) {
 
 export async function createBook({ financialYear, hospitalName, startDate }) {
   const { data } = await booksApi.post("/create", {
-    financial_year: financialYear.trim(),
+    financial_year: formatPeriod(financialYear),
     company_name: hospitalName.trim(),
     start_date: startDate || null,
   });

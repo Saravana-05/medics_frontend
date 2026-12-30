@@ -45,13 +45,14 @@ export default function BookYearPicker({ books, selectedBook, onSelect, disabled
           disabled={!years.length}
           onChange={(event) => onSelect(years.find((book) => bookKey(book) === event.target.value) ?? null)}>
           {!years.length && <option value="">Select a hospital first</option>}
-          {years.map((book) => (
-            <option key={bookKey(book)} value={bookKey(book)}>
-              {book.financial_year} ({book.book_code})
-              {book.backup_zip_path && years.some((other) => other !== book && other.book_code === book.book_code)
-                ? " · " + book.backup_zip_path.split(/[\\/]/).at(-1) : ""}
-            </option>
-          ))}
+          {years.map((book) => {
+            const key = bookKey(book);
+            const option = <option key={key} value={key}>{book.financial_year}</option>;
+            const multiple = years.some(other => other !== book && other.financial_year === book.financial_year);
+            return multiple && book.backup_zip_path
+              ? <optgroup key={key} label={book.backup_zip_path.split(/[\\/]/).at(-1)}>{option}</optgroup>
+              : option;
+          })}
         </select>
       </label>
     </fieldset>

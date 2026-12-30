@@ -140,7 +140,7 @@ export default function BookEditScreen({ deleting, onDismiss }) {
             <label>Name of the Company<input maxLength={50} required value={name} readOnly={deleting || !editing} disabled={!token || busy || !state || deleting || !editing} autoComplete="off" onChange={event => setName(event.target.value)}/></label>
             <div className="fm-three">
               <label>From Year<input readOnly value={state?.from_date?.slice(0,4) || book?.financial_year?.slice(0,4) || ""}/></label>
-              <label>To Year<input readOnly value={state?.to_date?.slice(0,4) || book?.financial_year?.slice(-4) || ""}/></label>
+              <label>To Year<input readOnly value={state?.to_date?.slice(0,4) || (book?.financial_year ? Number(book.financial_year.slice(0,4)) + 1 : "")}/></label>
               <label>Start Date<input type="date" required min={state?.from_date} max={state?.to_date} value={start} readOnly={deleting || !editing || state?.transacted} disabled={!token || busy || !state || deleting || !editing || state?.transacted} onChange={event => setStart(event.target.value)}/></label>
             </div>
             {!deleting && state?.transacted && <p className="fm-error">Start Date cannot be changed when transactions exist.</p>}

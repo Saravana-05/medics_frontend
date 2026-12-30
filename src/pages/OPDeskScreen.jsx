@@ -1,3 +1,4 @@
+import { periodFromYear } from "../services/financialPeriod";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
 import FileManagementShell from "./Home/FileManagementShell";
@@ -20,8 +21,9 @@ import { transitionPatient } from "./OPDeskScreen/patientWorkflow";
 // whoever is actually logged in when that's someone other than the doctor (e.g. a
 // nurse entering notes on the doctor's behalf).
 
-const VISIT_FINANCIAL_PERIODS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27"];
-const DEFAULT_VISIT_PERIODS = VISIT_FINANCIAL_PERIODS.slice(-2);
+const today = new Date();
+const currentYear = today.getFullYear() - Number(today.getMonth() < 3);
+const DEFAULT_VISIT_PERIODS = [currentYear - 1, currentYear].map(periodFromYear);
 
 const CARE_PLAN_HIDDEN_COLUMN_DEFAULTS = {
   name: false,
@@ -307,7 +309,7 @@ export default function OPDeskScreen({ user, onLogout }) {
     const [day, month, year] = String(visit.entryDt || "").split(" ")[0].split("/").map(Number);
     if (!day || !month || !year) return false;
     const financialStartYear = month >= 4 ? year : year - 1;
-    const period = `${financialStartYear}-${String(financialStartYear + 1).slice(-2)}`;
+    const period = periodFromYear(financialStartYear);
     return visitPeriods.includes(period);
   });
   const tabCount = { drugs: drugs.length, lab: labs.length, services: services.length, iptime: ipEntries.length, carePlan: carePlanItems.length };

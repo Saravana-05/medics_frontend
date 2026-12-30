@@ -1,3 +1,4 @@
+import { formatPeriod as displayYear, periodFromYear } from "../../services/financialPeriod";
 import { submitSuperPasswordOnEnter } from "./SuperPasswordButton";
 import { useEffect, useRef, useState } from "react";
 import { BOOKS_API_BASE_URL } from "../../config/apiConfig";
@@ -11,7 +12,7 @@ const TRANSACTED = 'Transaction has been made for the current Shift/Date. Cannot
 const labels = { shift: "Shift", day: "Day", year: "Year" };
 const pad = value => String(value).padStart(2, "0");
 const displayDate = value => value.split("-").reverse().join("/");
-const displayYear = value => value.slice(0, 4) + "–" + value.slice(-2);
+
 function offsetDate(value, offset) {
   const [year, month, day] = value.split("-").map(Number);
   const result = new Date(Date.UTC(year, month - 1, day + offset));
@@ -152,7 +153,7 @@ export default function DayClosureScreen({ onDismiss }) {
   const mode = state?.operation;
   const shift = state?.current_shift;
   const nextDate = state ? offsetDate(state.current_date, 1) : "";
-  const nextYear = state ? nextDate.slice(0, 4) + "–" + pad((Number(nextDate.slice(0, 4)) + 1) % 100) : "";
+  const nextYear = state ? periodFromYear(nextDate.slice(0, 4)) : "";
   const nextLabel = mode === "shift" ? "Next Shift" : mode === "year" ? "Next Year" : "Next Date";
   const previousLabel = shift > 1 ? "Previous Shift" : "Previous Date";
   const nextTarget = mode === "shift" ? "Shift " + pad(shift + 1) : mode === "year" ? nextYear : displayDate(nextDate || "----");

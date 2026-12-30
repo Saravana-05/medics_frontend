@@ -127,8 +127,7 @@ export default function BookArchiveForm({ mode, onDismiss }) {
         } catch (failure) {
           if (failure.conflictType !== "overwrite_required") throw failure;
           if (!window.confirm(
-            "Overwrite " + selectedBook.company_name + " (" + selectedBook.financial_year + ", "
-            + selectedBook.book_code + ")? Changes made since the backup will be lost."
+            "Overwrite " + selectedBook.company_name + " (" + selectedBook.financial_year + ")? Changes made since the backup will be lost."
           )) return;
           restored = await restoreCreateBook({ ...selection, confirmOverwrite: true });
         }
